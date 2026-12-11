@@ -93,8 +93,9 @@ body {
 
 .content {
   flex: 1;
+  width: calc(100% - 64px);
   margin-left: 64px;
-  transition: margin-left 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), margin-left 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .app-web {
@@ -156,12 +157,13 @@ body {
 .lfg-hub-content { min-width:0; }
 .lfg-embed { display:block; width:100%; min-height:calc(100vh - 132px); border:0; background:#080b12; }
 @media (min-width:921px) {
-  body.sidebar-expanded .app:not(.app-full):not(.app-web) .content { margin-left:260px; }
+  body.sidebar-expanded .app:not(.app-full):not(.app-web) .content { width:calc(100% - 260px); margin-left:260px; }
 }
 
 @media (max-width: 920px) {
   .content {
     margin-left: 0 !important;
+    width: 100%;
   }
 }
 

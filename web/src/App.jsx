@@ -23,7 +23,7 @@ import HeroTypewriter from './components/HeroTypewriter.jsx'
 import { fetchSummoner, fetchLatestMatch, fetchLiveGame, fetchMastery, fetchChampions, fetchChampion } from './api.js'
 import { retryPendingMatches, loadVodsRaw, saveVodsRaw, backfillVodRoles } from './match-resolver.js'
 import { isTauri, getRiotClientSession, notifyGameEnded, startRecordingTauri, stopRecordingTauri, getAutoRecord, isLolWindowOpen, getLastGameMode, deleteVodFiles, getFocusAfterGame, focusWindow, localFileSrc } from './tauri.js'
-import { matchGroup, t } from './i18n.js'
+import { LANGS, matchGroup, t } from './i18n.js'
 import { hlAutoEnabled, preCutVodHighlights } from './highlightStore.js'
 
 const PAGE_SIZE = 20
@@ -56,7 +56,10 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
-  const [lang, setLang] = useState(() => localStorage.getItem('rh-lang') || 'en')
+  const [lang, setLang] = useState(() => {
+    const savedLanguage = localStorage.getItem('rh-lang')
+    return LANGS.some(({ code }) => code === savedLanguage) ? savedLanguage : 'en'
+  })
   const [theme, setTheme] = useState(() => localStorage.getItem('rh-theme') || 'light')
   const [tab, setTab] = useState('matches')
   const [queueFilter, setQueueFilter] = useState('all')
@@ -113,6 +116,26 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    if (!isTauri() || !import.meta.env.PROD) return
+    let cancelled = false
+    const installAvailableUpdate = async () => {
+      try {
+        const { check } = await import('@tauri-apps/plugin-updater')
+        const update = await check()
+        if (!update || cancelled) return
+        await update.downloadAndInstall()
+        if (cancelled) return
+        const { relaunch } = await import('@tauri-apps/plugin-process')
+        await relaunch()
+      } catch (updateError) {
+        console.error('RiftHelper automatic update failed:', updateError)
+      }
+    }
+    installAvailableUpdate()
+    return () => { cancelled = true }
+  }, [])
+
+  useEffect(() => {
     document.documentElement.dataset.theme = theme
     localStorage.setItem('rh-theme', theme)
     document.querySelector('.lfg-embed')?.contentWindow?.postMessage(
@@ -123,7 +146,15 @@ export default function App() {
 
   useEffect(() => {
     localStorage.setItem('rh-lang', lang)
+    localStorage.setItem('riftqPageLanguage', lang)
     document.documentElement.lang = lang
+    const lfgFrame = document.querySelector('.lfg-embed')
+    const lfgDocument = lfgFrame?.contentDocument
+    if (lfgDocument) {
+      lfgDocument.documentElement.lang = lang
+      const languageSelect = lfgDocument.querySelector('#pageLanguage')
+      if (languageSelect) languageSelect.value = lang
+    }
   }, [lang])
 
   const load = async (name, tag, silent = false) => {
@@ -637,7 +668,25 @@ export default function App() {
 
       {view === 'lfg' ? (
         <main className="content lfg-hub-content">
-          <iframe className="lfg-embed" src="/lfg.html" title="RiftHelper LFG" onLoad={event => event.currentTarget.contentWindow?.postMessage({ type: 'rifthelper-theme', theme }, window.location.origin)} />
+          <iframe className="lfg-embed" src="/lfg.html" title="RiftHelper LFG" onLoad={event => {
+            const frame = event.currentTarget
+            const languageSelect = frame.contentDocument?.querySelector('#pageLanguage')
+            if (languageSelect) {
+              for (const { code, label } of LANGS) {
+                if ([...languageSelect.options].some(option => option.value === code)) continue
+                const option = frame.contentDocument.createElement('option')
+                option.value = code
+                option.textContent = label
+                languageSelect.append(option)
+              }
+              for (const option of [...languageSelect.options]) {
+                if (option.value && !LANGS.some(({ code }) => code === option.value)) option.remove()
+              }
+              languageSelect.value = lang
+              languageSelect.addEventListener('change', () => setLang(languageSelect.value))
+            }
+            frame.contentWindow?.postMessage({ type: 'rifthelper-theme', theme }, window.location.origin)
+          }} />
         </main>
       ) : view === 'rift-timeline' && activeVod ? (
         (() => {
