@@ -3,6 +3,13 @@ import { t } from '../i18n.js'
 import { isTauri } from '../tauri.js'
 
 const ICONS = {
+  lfg: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="8" />
+      <circle cx="12" cy="12" r="2" />
+      <path d="M12 2v3m0 14v3M2 12h3m14 0h3" />
+    </svg>
+  ),
   profile: (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
@@ -30,6 +37,7 @@ const ICONS = {
 }
 
 const NAV_ITEMS = [
+  { id: 'lfg', icon: 'lfg', label: 'Find a team', labelEs: 'Buscar equipo' },
   { id: 'profile', icon: 'profile', label: 'Profile', labelEs: 'Perfil' },
   { id: 'cooldowns', icon: 'cooldowns', label: 'Cooldowns', labelEs: 'Cooldowns' },
   { id: 'rift-timeline', icon: 'timeline', label: 'Rift Timeline', labelEs: 'Rift Timeline' },

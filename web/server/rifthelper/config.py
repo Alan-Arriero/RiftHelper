@@ -43,6 +43,14 @@ FEEDBACK_VIEW_TOKEN = os.getenv("FEEDBACK_VIEW_TOKEN", "").strip()
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "").strip()
 FEEDBACK_GIST_ID = os.getenv("FEEDBACK_GIST_ID", "").strip()
 
+# Discord OAuth for the public LFG section.
+DISCORD_CLIENT_ID = os.getenv("DISCORD_CLIENT_ID", "").strip()
+DISCORD_CLIENT_SECRET = os.getenv("DISCORD_CLIENT_SECRET", "").strip()
+DISCORD_REDIRECT_URI = os.getenv(
+    "DISCORD_REDIRECT_URI", f"{SITE_URL}/auth/discord/callback"
+).strip()
+LFG_POSTS_FILE = Path(os.getenv("LFG_POSTS_FILE", str(BASE_DIR / "lfg_posts.json")))
+
 
 DDG_VERSION = "16.16.1"
 DDG_VERSION_CACHE = BASE_DIR / "ddragon_version.json"

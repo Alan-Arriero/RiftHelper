@@ -1,5 +1,13 @@
 # RiftHelper
 
+## LinkQueue / LFG
+
+La web abre primero el buscador LFG de League of Legends. El menú lateral lleva a las estadísticas de RiftHelper Web y el encabezado ofrece la descarga de la aplicación de escritorio.
+
+Para habilitar el enlace de Discord, configura `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` y `DISCORD_REDIRECT_URI` en el entorno del servidor. Registra el callback correspondiente en Discord Developer Portal; en producción debe ser `https://rift-helper.com/auth/discord/callback`. En desarrollo, Vite usa `http://localhost:5173/auth/discord/callback` y reenvía `/auth` al backend local. Mantén las credenciales fuera del repositorio.
+
+Las publicaciones LFG se guardan en `web/server/lfg_posts.json` por defecto. En un hosting con disco efímero se perderán al recrearse el servicio; configura `LFG_POSTS_FILE` en un volumen persistente para conservarlas.
+
 Herramientas de estadísticas de **League of Legends**: un **bot de Discord** y una **página web** para consultar partidas, invocadores y maestrías en el servidor **EUW**.
 
 ## Estado

@@ -57,7 +57,7 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
   const [lang, setLang] = useState(() => localStorage.getItem('rh-lang') || 'en')
-  const [theme, setTheme] = useState(() => localStorage.getItem('rh-theme') || 'dark')
+  const [theme, setTheme] = useState(() => localStorage.getItem('rh-theme') || 'light')
   const [tab, setTab] = useState('matches')
   const [queueFilter, setQueueFilter] = useState('all')
   const [live, setLive] = useState(null)
@@ -71,7 +71,7 @@ export default function App() {
   const [champLoading, setChampLoading] = useState(false)
   const [mastery, setMastery] = useState(null)
   const [masteryLoading, setMasteryLoading] = useState(false)
-  const [view, setView] = useState('profile')
+  const [view, setView] = useState(() => isTauri() ? 'profile' : 'lfg')
   const [ownProfile, setOwnProfile] = useState(false)
 
   const [activeVod, setActiveVod] = useState(null)
@@ -584,25 +584,67 @@ export default function App() {
   }, [settingsOpen])
 
   return (
-    <div className={`app ${view === 'rift-timeline' && activeVod ? 'app-full' : ''}`}>
+    <div className={`app ${view === 'rift-timeline' && activeVod ? 'app-full' : ''} ${isTauri() ? '' : 'app-web'}`}>
       <Tooltip />
-      <NavSidebar
+      {!isTauri() && (
+        <>
+          <header className="web-global-nav">
+            <a className="web-global-brand" href="/" onClick={(event) => { event.preventDefault(); setView('lfg') }}>
+              <img src="/rifthelper-avatar.png" alt="" /> <span>Rift<span>Helper</span></span>
+            </a>
+            <nav className="web-section-nav" aria-label="Secciones principales">
+              <button className={view === 'profile' ? 'active' : ''} onClick={() => setView('profile')}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg>
+                Estadísticas
+              </button>
+              <button className={view === 'lfg' ? 'active' : ''} onClick={() => setView('lfg')}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+                Buscar equipo
+              </button>
+              <button className={view === 'cooldowns' ? 'active' : ''} onClick={() => setView('cooldowns')}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+                Cooldowns
+              </button>
+            </nav>
+            <div className="web-nav-actions">
+              <button className="web-settings-button" onClick={() => setSettingsOpen(true)} aria-label={t(lang, 'settings')} title={t(lang, 'settings')}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a2 2 0 1 1-4 0V19a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 12.1h-.2a2 2 0 1 1 0-4H3a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9.9 1.2V1a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.4 2.9Z"/></svg>
+              </button>
+              <a className="web-desktop-cta" href="/download">App de escritorio <span>↗</span></a>
+            </div>
+          </header>
+          {view === 'profile' && <div className="web-summoner-search">
+            <SearchBar
+              onSearch={(n, tag) => { setView('profile'); setOwnProfile(false); load(n, tag) }}
+              loading={loading}
+              lang={lang}
+              searchText={searchText}
+              onSearchTextChange={setSearchText}
+            />
+          </div>}
+        </>
+      )}
+      {isTauri() && <NavSidebar
         view={view}
         onNavigate={(v) => { if (v !== 'rift-timeline' || isTauri()) setView(v); setActiveVod(null); setActiveHighlight(null); setChampion(null) }}
         lang={lang}
         onSettingsOpen={() => setSettingsOpen(true)}
         riftSubTab={riftSubTab}
         onSubTabChange={setRiftSubTab}
-      />
+      />}
 
-      {view === 'rift-timeline' && activeVod ? (
+      {view === 'lfg' ? (
+        <main className="content lfg-hub-content">
+          <iframe className="lfg-embed" src="/lfg.html" title="RiftHelper LFG" />
+        </main>
+      ) : view === 'rift-timeline' && activeVod ? (
         (() => {
           const isCompetitiveQueue = /solo|flex/i.test(activeVod.queue || '')
           return <VODPlayer vod={activeVod} lang={lang} puuid={profile?.summoner?.puuid} summoner={profile?.summoner} onBack={() => { setActiveVod(null); setActiveHighlight(null) }} showTeamsProp={isCompetitiveQueue} highlight={activeHighlight} />
         })()
       ) : view === 'rift-timeline' ? (
         <>
-          <header className="topbar topbar-icon-rail">
+          {isTauri() && <header className="topbar topbar-icon-rail">
             <div className="topbar-right">
               {isTauri() && <FeedbackButton lang={lang} />}
               {isTauri() && <RiotClientWidget lang={lang} onOpen={openPlayer} />}
@@ -617,7 +659,7 @@ export default function App() {
                 </span>
               )}
             </div>
-          </header>
+          </header>}
           <main className="content">
             <RiftTimeline
               lang={lang}
@@ -638,19 +680,19 @@ export default function App() {
         </>
       ) : view === 'cooldowns' ? (
         <>
-          <header className="topbar topbar-icon-rail">
+          {isTauri() && <header className="topbar topbar-icon-rail">
             <div className="topbar-right">
               {isTauri() && <FeedbackButton lang={lang} />}
               {isTauri() && <RiotClientWidget lang={lang} onOpen={openPlayer} />}
             </div>
-          </header>
+          </header>}
           <main className="content">
             <Cooldowns lang={lang} />
           </main>
         </>
       ) : (
         <>
-          <header className="topbar topbar-icon-rail">
+          {isTauri() && <header className="topbar topbar-icon-rail summoner-topbar">
             <div className="topbar-left">
               <SearchBar
                 onSearch={(n, t) => { setOwnProfile(false); load(n, t) }}
@@ -697,7 +739,7 @@ export default function App() {
                 </div>
               )}
             </div>
-          </header>
+          </header>}
 
           {error && (
             <div className="error-banner">

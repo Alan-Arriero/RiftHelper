@@ -119,63 +119,45 @@ function Modifiers({ mod, onChange, lang }) {
   const set = (patch) => onChange({ ...mod, ...patch })
   return (
     <div className="cd-mod">
-      <div className="cd-mod-label">{t(lang, 'cdModifiers')}</div>
-      <div className="cd-ah-steps">
-        {AH_STEPS.map((v) => (
-          <button
-            key={v}
-            className={`cd-ah-step ${mod.ah === v ? 'active' : ''}`}
-            onClick={() => set({ ah: v })}
-          >
-            {v}
-          </button>
-        ))}
+      <div className="cd-mod-intro">
+        <div className="cd-mod-label">{t(lang, 'cdModifiers')}</div>
+        <p>{t(lang, 'cdAHBaseHint')}</p>
       </div>
-      <div className="cd-chips">
-        <ModChip
-          src={MOD_SRC.shard}
-          name={t(lang, 'cdRune8Name')}
-          hint={t(lang, 'cdRune8Hint')}
-          checked={mod.rune8}
-          onChange={() => set({ rune8: !mod.rune8 })}
-        />
-        <ModChip
-          src={MOD_SRC.codex}
-          name={t(lang, 'cdCodexName')}
-          hint={t(lang, 'cdCodexHint')}
-          checked={mod.codex}
-          onChange={() => set({ codex: !mod.codex })}
-        />
-        <ModChip
-          src={MOD_SRC.malignance}
-          name={t(lang, 'cdMalName')}
-          hint={t(lang, 'cdMalHint')}
-          checked={mod.malignance}
-          onChange={() => set({ malignance: !mod.malignance })}
-          accent="violet"
-        />
-        <ModChip
-          src={MOD_SRC.hexplate}
-          name={t(lang, 'cdHexName')}
-          hint={t(lang, 'cdHexHint')}
-          checked={mod.hexplate}
-          onChange={() => set({ hexplate: !mod.hexplate })}
-          accent="pink"
-        />
-        <ModChip
-          src={MOD_SRC.uh}
-          name={t(lang, 'cdUHName')}
-          hint={t(lang, 'cdUHHint')}
-          checked={mod.ultHunter}
-          onChange={() => set({ ultHunter: !mod.ultHunter })}
-          accent="green"
-        />
-      </div>
-      {mod.ultHunter && (
-        <div className="cd-uh">
-          <StackSelector value={mod.ultStacks} onChange={(n) => set({ ultStacks: n })} lang={lang} />
+      <section className="cd-mod-group cd-ah-base-group">
+        <div className="cd-mod-group-head"><h4>{t(lang, 'cdAHBase')}</h4><span>0–80 AH</span></div>
+        <div className="cd-ah-steps">
+          {AH_STEPS.map((v) => (
+            <button key={v} className={`cd-ah-step ${mod.ah === v ? 'active' : ''}`} onClick={() => set({ ah: v })}>
+              {v}
+            </button>
+          ))}
         </div>
-      )}
+      </section>
+      <section className="cd-mod-group">
+        <div className="cd-mod-group-head"><h4>{t(lang, 'cdGroupShard')}</h4><span>+8 AH</span></div>
+        <div className="cd-chips">
+          <ModChip src={MOD_SRC.shard} name={t(lang, 'cdRune8Name')} hint={t(lang, 'cdRune8Hint')} checked={mod.rune8} onChange={() => set({ rune8: !mod.rune8 })} />
+        </div>
+      </section>
+      <section className="cd-mod-group">
+        <div className="cd-mod-group-head"><h4>{t(lang, 'cdGroupItems')}</h4><span>{t(lang, 'cdItemGroupHint')}</span></div>
+        <div className="cd-chips">
+          <ModChip src={MOD_SRC.codex} name={t(lang, 'cdCodexName')} hint={t(lang, 'cdCodexHint')} checked={mod.codex} onChange={() => set({ codex: !mod.codex })} />
+          <ModChip src={MOD_SRC.malignance} name={t(lang, 'cdMalName')} hint={t(lang, 'cdMalHint')} checked={mod.malignance} onChange={() => set({ malignance: !mod.malignance })} accent="violet" />
+          <ModChip src={MOD_SRC.hexplate} name={t(lang, 'cdHexName')} hint={t(lang, 'cdHexHint')} checked={mod.hexplate} onChange={() => set({ hexplate: !mod.hexplate })} accent="pink" />
+        </div>
+      </section>
+      <section className="cd-mod-group">
+        <div className="cd-mod-group-head"><h4>{t(lang, 'cdGroupRunes')}</h4><span>{t(lang, 'cdRuneGroupHint')}</span></div>
+        <div className="cd-chips">
+          <ModChip src={MOD_SRC.uh} name={t(lang, 'cdUHName')} hint={t(lang, 'cdUHHint')} checked={mod.ultHunter} onChange={() => set({ ultHunter: !mod.ultHunter })} accent="green" />
+        </div>
+        {mod.ultHunter && (
+          <div className="cd-uh">
+            <StackSelector value={mod.ultStacks} onChange={(n) => set({ ultStacks: n })} lang={lang} />
+          </div>
+        )}
+      </section>
     </div>
   )
 }
@@ -273,7 +255,7 @@ export default function Cooldowns({ lang }) {
   [slots])
 
   return (
-    <div className="content cooldowns">
+    <div className="cooldowns">
       <div className="cd-hero">
         <div className="cd-hero-title">
           <h1>{t(lang, 'navCooldownsTitle')}</h1>

@@ -12,6 +12,7 @@ bot/data.json
 bot/champions_cache.json
 
 web/server/champions_cache.json
+web/server/lfg_posts.json
 web/server/champions_spells_cache.json
 web/server/items_cache.json
 web/server/items_cache_es.json

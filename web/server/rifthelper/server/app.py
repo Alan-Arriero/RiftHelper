@@ -7,13 +7,17 @@
 
 
 import asyncio
+import base64
 from contextlib import asynccontextmanager
+import hashlib
+import hmac
 import html
 import json
 import secrets
 import sys
 from pathlib import Path
 import time
+from urllib.parse import urlencode
 
 import aiohttp
 
@@ -40,6 +44,169 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="RiftHelper API", version="1.0.0", lifespan=lifespan)
+
+_LFG_ROLES = {"Top", "Jungla", "Mid", "ADC", "Support"}
+_LFG_MODES = {"DuoQ", "Draft", "Flex", "Clash"}
+_LFG_COOKIE_SECURE = config.SITE_URL.startswith("https://")
+
+
+def _lfg_session_signature(encoded: str) -> str:
+    return hmac.new(
+        config.DISCORD_CLIENT_SECRET.encode(), encoded.encode(), hashlib.sha256
+    ).hexdigest()
+
+
+def _lfg_session(request: Request) -> dict | None:
+    value = request.cookies.get("lq_session", "")
+    try:
+        encoded, signature = value.rsplit(".", 1)
+        if not hmac.compare_digest(signature, _lfg_session_signature(encoded)):
+            return None
+        payload = json.loads(base64.urlsafe_b64decode(encoded + "=="))
+        if payload.get("exp", 0) <= time.time():
+            return None
+        return payload["user"]
+    except (ValueError, KeyError, json.JSONDecodeError):
+        return None
+
+
+def _lfg_cookie(response, name: str, value: str, max_age: int) -> None:
+    response.set_cookie(
+        name, value, max_age=max_age, httponly=True, secure=_LFG_COOKIE_SECURE,
+        samesite="lax", path="/",
+    )
+
+
+@app.get("/auth/discord")
+async def lfg_discord_login():
+    if not config.DISCORD_CLIENT_ID or not config.DISCORD_CLIENT_SECRET:
+        raise HTTPException(status_code=503, detail="Discord OAuth no está configurado.")
+    state = secrets.token_urlsafe(32)
+    params = {
+        "client_id": config.DISCORD_CLIENT_ID,
+        "redirect_uri": config.DISCORD_REDIRECT_URI,
+        "response_type": "code",
+        "scope": "identify",
+        "state": state,
+    }
+    response = RedirectResponse(
+        "https://discord.com/oauth2/authorize?" + urlencode(params),
+        status_code=302,
+    )
+    _lfg_cookie(response, "lq_oauth_state", state, 300)
+    return response
+
+
+@app.get("/auth/discord/callback")
+async def lfg_discord_callback(request: Request, code: str = "", state: str = "", error: str = ""):
+    if error:
+        return RedirectResponse(config.SITE_URL + "/?discord=denied", status_code=302)
+    expected = request.cookies.get("lq_oauth_state", "")
+    if not state or not expected or not hmac.compare_digest(state, expected) or not code:
+        raise HTTPException(status_code=400, detail="La autorización de Discord expiró. Inténtalo otra vez.")
+    if not config.DISCORD_CLIENT_ID or not config.DISCORD_CLIENT_SECRET:
+        raise HTTPException(status_code=503, detail="Discord OAuth no está configurado.")
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.post(
+                "https://discord.com/api/v10/oauth2/token",
+                data={
+                    "client_id": config.DISCORD_CLIENT_ID,
+                    "client_secret": config.DISCORD_CLIENT_SECRET,
+                    "grant_type": "authorization_code",
+                    "code": code,
+                    "redirect_uri": config.DISCORD_REDIRECT_URI,
+                },
+                timeout=aiohttp.ClientTimeout(total=15),
+            ) as response:
+                if response.status != 200:
+                    raise HTTPException(status_code=502, detail="Discord rechazó el intercambio OAuth.")
+                token = await response.json()
+            async with session.get(
+                "https://discord.com/api/v10/users/@me",
+                headers={"Authorization": f"Bearer {token['access_token']}"},
+                timeout=aiohttp.ClientTimeout(total=15),
+            ) as response:
+                if response.status != 200:
+                    raise HTTPException(status_code=502, detail="No se pudo leer el perfil de Discord.")
+                raw_user = await response.json()
+    except (aiohttp.ClientError, KeyError, asyncio.TimeoutError) as exc:
+        raise HTTPException(status_code=502, detail="No se pudo completar OAuth con Discord.") from exc
+    user = {
+        "id": raw_user["id"],
+        "username": raw_user["username"],
+        "displayName": raw_user.get("global_name") or raw_user["username"],
+        "avatar": raw_user.get("avatar"),
+    }
+    encoded = base64.urlsafe_b64encode(
+        json.dumps({"user": user, "exp": int(time.time()) + 30 * 86400}, separators=(",", ":")).encode()
+    ).decode().rstrip("=")
+    response = RedirectResponse(config.SITE_URL + "/", status_code=302)
+    _lfg_cookie(response, "lq_session", encoded + "." + _lfg_session_signature(encoded), 30 * 86400)
+    _lfg_cookie(response, "lq_oauth_state", "", 0)
+    return response
+
+
+@app.get("/auth/discord/logout")
+async def lfg_discord_logout():
+    response = RedirectResponse(config.SITE_URL + "/", status_code=302)
+    _lfg_cookie(response, "lq_session", "", 0)
+    return response
+
+
+@app.get("/api/me")
+async def lfg_me(request: Request):
+    return {"user": _lfg_session(request)}
+
+
+@app.get("/api/posts")
+async def lfg_get_posts():
+    try:
+        posts = json.loads(config.LFG_POSTS_FILE.read_text(encoding="utf-8"))
+        return posts if isinstance(posts, list) else []
+    except (OSError, json.JSONDecodeError):
+        return []
+
+
+@app.post("/api/posts", status_code=201)
+async def lfg_create_post(request: Request):
+    try:
+        data = await request.json()
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="Cuerpo JSON inválido.") from exc
+    if data.get("mode") not in _LFG_MODES or data.get("role") not in _LFG_ROLES:
+        raise HTTPException(status_code=400, detail="Selecciona una cola y posición válidas.")
+
+    def clean_champions(value):
+        if not isinstance(value, list):
+            return []
+        result = []
+        for champion in value[:5]:
+            if not isinstance(champion, dict):
+                continue
+            champ_id = "".join(c for c in str(champion.get("id", ""))[:40] if c.isalnum())
+            name = str(champion.get("name", "")).strip()[:40]
+            if champ_id and name:
+                result.append({"id": champ_id, "name": name})
+        return result
+
+    post = {
+        "id": secrets.token_hex(12), "mode": data["mode"], "role": data["role"],
+        "duoRole": data.get("duoRole") if data.get("duoRole") in _LFG_ROLES else "",
+        "mine": clean_champions(data.get("mine")), "duo": clean_champions(data.get("duo")),
+        "voice": bool(data.get("voice")), "message": str(data.get("message", "")).strip()[:180],
+        "discord": _lfg_session(request), "createdAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    config.LFG_POSTS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        posts = json.loads(config.LFG_POSTS_FILE.read_text(encoding="utf-8"))
+        if not isinstance(posts, list):
+            posts = []
+    except (OSError, json.JSONDecodeError):
+        posts = []
+    posts.insert(0, post)
+    config.LFG_POSTS_FILE.write_text(json.dumps(posts[:500], ensure_ascii=False, indent=2), encoding="utf-8")
+    return post
 
 app.add_middleware(
     CORSMiddleware,
