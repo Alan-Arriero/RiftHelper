@@ -1712,7 +1712,9 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-width: 70%;
+  width: 100%;
+  max-width: min(100%, 1120px);
+  min-width: 0;
   margin: 0 auto;
 }
 
@@ -1942,8 +1944,11 @@ body {
 }
 
 .teams-table-scroll {
+  width: 100%;
   max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
+  scrollbar-gutter: stable;
 }
 
 .accolades-panel {
@@ -2083,7 +2088,6 @@ body {
 .accolade-badge:hover,
 .accolade-badge:focus-visible {
   z-index: 42;
-  transform: translateY(-1px);
   background: color-mix(in srgb, var(--accolade-color) 15%, transparent);
   box-shadow: 0 0 14px color-mix(in srgb, var(--accolade-color) 25%, transparent);
 }
@@ -2095,16 +2099,19 @@ body {
 }
 
 .accolade-tooltip {
-  position: absolute;
-  z-index: 40;
-  top: calc(100% + 9px);
-  left: 50%;
+  position: fixed;
+  z-index: 9999;
+  top: 0;
+  left: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
   width: max-content;
   min-width: 190px;
   max-width: min(270px, calc(100vw - 36px));
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  box-sizing: border-box;
   padding: 11px 13px;
   border: 1px solid color-mix(in srgb, var(--accolade-color) 72%, transparent);
   border-radius: 10px;
@@ -2119,7 +2126,7 @@ body {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: translate(var(--accolade-tooltip-x, -50%), -4px);
+  transform: translateY(-4px);
   transition: opacity 0.14s ease, transform 0.14s ease, visibility 0.14s;
 }
 
@@ -2127,7 +2134,7 @@ body {
 .accolade-badge:focus-visible .accolade-tooltip {
   opacity: 1;
   visibility: visible;
-  transform: translate(var(--accolade-tooltip-x, -50%), 0);
+  transform: translateY(0);
 }
 
 .accolades-grid > .accolade-player:first-child:not(:last-child) .accolade-tooltip,
@@ -2234,6 +2241,7 @@ body {
   border: 1px solid var(--border);
   background: var(--panel);
   overflow: hidden;
+  width: 100%;
   min-width: 800px;
 }
 
@@ -2350,7 +2358,7 @@ body {
 .ghead,
 .grow {
   display: grid;
-  grid-template-columns: 38px 22px 22px 128px 51px 71px 94px 55px 36px 49px 1fr;
+  grid-template-columns: 38px 22px 22px 128px 51px 71px 94px 55px 36px 49px minmax(112px, 1fr);
   gap: 6px;
   align-items: center;
 }
@@ -2584,12 +2592,14 @@ button.g-pname:hover {
 }
 
 .g-items {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
+  display: grid;
+  grid-template-columns: repeat(4, 22px);
+  grid-template-rows: repeat(2, 22px);
+  grid-auto-flow: row;
+  align-content: center;
+  justify-content: start;
   gap: 3px;
-  flex-wrap: wrap;
-  padding-left: 16px;
+  padding-left: 0;
 }
 
 .g-item {
@@ -11508,5 +11518,18 @@ body.sidebar-expanded .vod-player-view {
   .cd-grid.cols-2 .cd-slot,
   .cd-grid.cols-3 .cd-slot {
     flex: 1 1 100%;
+  }
+}
+
+/* Keep the match table readable; narrow viewports scroll instead of squeezing columns. */
+@media (max-width: 900px) {
+  .match-list {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .team-panel {
+    width: 100%;
+    min-width: 800px;
   }
 }

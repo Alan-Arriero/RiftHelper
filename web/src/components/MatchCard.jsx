@@ -96,6 +96,29 @@ function accoladeValue(award) {
   return Number.isInteger(value) ? new Intl.NumberFormat().format(value) : value.toFixed(2)
 }
 
+function placeAccoladeTooltip(event) {
+  const badge = event.currentTarget
+  const tooltip = badge.querySelector('.accolade-tooltip')
+  if (!tooltip) return
+
+  const badgeRect = badge.getBoundingClientRect()
+  const tooltipRect = tooltip.getBoundingClientRect()
+  const margin = 12
+  const gap = 9
+  const width = Math.min(tooltipRect.width || 270, window.innerWidth - margin * 2)
+  const left = Math.max(
+    margin,
+    Math.min(badgeRect.left + (badgeRect.width - width) / 2, window.innerWidth - width - margin),
+  )
+  const below = badgeRect.bottom + gap
+  const top = below + tooltipRect.height <= window.innerHeight - margin
+    ? below
+    : Math.max(margin, badgeRect.top - tooltipRect.height - gap)
+
+  tooltip.style.left = `${left}px`
+  tooltip.style.top = `${top}px`
+}
+
 function AccoladePanel({ players, lang }) {
   const matchPlayers = fallbackAccolades(players).map((player, _, allPlayers) => ({
     ...player,
@@ -139,6 +162,9 @@ function AccoladePanel({ players, lang }) {
                           className={`accolade-badge ${award.polarity}`}
                           style={{ '--accolade-color': accoladeColor(award.key) }}
                           tabIndex={0}
+                          onMouseEnter={placeAccoladeTooltip}
+                          onMouseMove={placeAccoladeTooltip}
+                          onFocus={placeAccoladeTooltip}
                           aria-describedby={`accolade-tip-${p.participant_id}-${award.key}`}
                         >
                           <span>{accoladeTitle(lang, award.key)}</span>

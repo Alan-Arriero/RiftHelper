@@ -597,13 +597,13 @@ export default function App() {
               <img src="/rifthelper-avatar.png" alt="" /> <span>Rift<span>Helper</span></span>
             </a>
             <nav className="web-section-nav" aria-label="Secciones principales">
-              <button className={view === 'profile' ? 'active' : ''} onClick={() => setView('profile')}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg>
-                Estadísticas
-              </button>
               <button className={view === 'lfg' ? 'active' : ''} onClick={() => setView('lfg')}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
                 Buscar equipo
+              </button>
+              <button className={view === 'profile' ? 'active' : ''} onClick={() => setView('profile')}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg>
+                Estadísticas
               </button>
               <button className={view === 'cooldowns' ? 'active' : ''} onClick={() => setView('cooldowns')}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
