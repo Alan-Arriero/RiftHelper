@@ -170,6 +170,9 @@ async def lfg_get_posts():
 
 @app.post("/api/posts", status_code=201)
 async def lfg_create_post(request: Request):
+    linked_user = _lfg_session(request)
+    if not linked_user:
+        raise HTTPException(status_code=401, detail="Enlaza tu cuenta de Discord antes de crear una publicación.")
     try:
         data = await request.json()
     except Exception as exc:
@@ -195,7 +198,7 @@ async def lfg_create_post(request: Request):
         "duoRole": data.get("duoRole") if data.get("duoRole") in _LFG_ROLES else "",
         "mine": clean_champions(data.get("mine")), "duo": clean_champions(data.get("duo")),
         "voice": bool(data.get("voice")), "message": str(data.get("message", "")).strip()[:180],
-        "discord": _lfg_session(request), "createdAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "discord": linked_user, "createdAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
     config.LFG_POSTS_FILE.parent.mkdir(parents=True, exist_ok=True)
     try:

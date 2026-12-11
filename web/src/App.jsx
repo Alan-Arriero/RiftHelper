@@ -115,6 +115,10 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     localStorage.setItem('rh-theme', theme)
+    document.querySelector('.lfg-embed')?.contentWindow?.postMessage(
+      { type: 'rifthelper-theme', theme },
+      window.location.origin,
+    )
   }, [theme])
 
   useEffect(() => {
@@ -533,7 +537,7 @@ export default function App() {
     setChampion(null)
     setProfile(null)
     setLive(null)
-    document.title = 'RiftHelper · Statistics & analysis'
+    document.title = 'RiftHelper · Statistics & LFG'
     window.history.pushState(null, '', '/')
   }
 
@@ -607,9 +611,7 @@ export default function App() {
               </button>
             </nav>
             <div className="web-nav-actions">
-              <button className="web-settings-button" onClick={() => setSettingsOpen(true)} aria-label={t(lang, 'settings')} title={t(lang, 'settings')}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a2 2 0 1 1-4 0V19a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 12.1h-.2a2 2 0 1 1 0-4H3a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9.9 1.2V1a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.4 2.9Z"/></svg>
-              </button>
+              <button className="web-settings-button" onClick={() => setSettingsOpen(true)} aria-label={t(lang, 'settings')} title={t(lang, 'settings')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.62.06-.94s-.02-.63-.07-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.1 7.1 0 0 0-1.63-.94l-.36-2.54A.49.49 0 0 0 13.89 2h-3.78a.49.49 0 0 0-.49.42L9.26 4.96c-.59.23-1.14.55-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.72 8.48a.5.5 0 0 0 .12.64l2.03 1.58c-.05.31-.07.63-.07.94s.02.63.07.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.12.2.36.29.6.22l2.39-.96c.49.39 1.04.71 1.63.94l.36 2.54c.04.24.25.42.49.42h3.78c.24 0 .45-.18.49-.42l.36-2.54c.59-.23 1.14-.55 1.63-.94l2.39.96c.24.09.48-.01.6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button>
               <a className="web-desktop-cta" href="/download">App de escritorio <span>↗</span></a>
             </div>
           </header>
@@ -635,7 +637,7 @@ export default function App() {
 
       {view === 'lfg' ? (
         <main className="content lfg-hub-content">
-          <iframe className="lfg-embed" src="/lfg.html" title="RiftHelper LFG" />
+          <iframe className="lfg-embed" src="/lfg.html" title="RiftHelper LFG" onLoad={event => event.currentTarget.contentWindow?.postMessage({ type: 'rifthelper-theme', theme }, window.location.origin)} />
         </main>
       ) : view === 'rift-timeline' && activeVod ? (
         (() => {
