@@ -57,6 +57,15 @@ jobs:
           uploadPlainBinary: false
           includeUpdaterJson: true
 
+      - name: Verify updater manifest
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $assets = gh release view $env:GITHUB_REF_NAME --repo $env:GITHUB_REPOSITORY --json assets --jq '.assets[].name'
+          if ($LASTEXITCODE -ne 0) { throw 'Could not inspect the GitHub release assets.' }
+          if ($assets -notcontains 'latest.json') { throw 'The updater manifest latest.json was not uploaded.' }
+
       - name: Install WinApp CLI
         shell: pwsh
         run: winget install microsoft.winappcli --silent --accept-package-agreements --accept-source-agreements
