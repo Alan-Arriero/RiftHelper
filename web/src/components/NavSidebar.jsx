@@ -42,8 +42,8 @@ const ICONS = {
 }
 
 const NAV_ITEMS = [
-  { id: 'lfg', icon: 'lfg', label: 'Find a team', labelEs: 'Buscar equipo' },
   { id: 'profile', icon: 'profile', label: 'Profile', labelEs: 'Perfil' },
+  { id: 'lfg', icon: 'lfg', label: 'Find a team', labelEs: 'Buscar equipo' },
   { id: 'cooldowns', icon: 'cooldowns', label: 'Cooldowns', labelEs: 'Cooldowns' },
   { id: 'practice', icon: 'practice', label: 'Practice', labelEs: 'Práctica' },
   { id: 'rift-timeline', icon: 'timeline', label: 'Rift Timeline', labelEs: 'Rift Timeline' },

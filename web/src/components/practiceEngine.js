@@ -4,6 +4,7 @@ export const SPELLS = [
   { id: 'ezQ', name: 'Ezreal Q', color: '#48e7ff', kind: 'line' },
   { id: 'ahriQ', name: 'Ahri Q', color: '#ff72bc', kind: 'return' },
   { id: 'brandW', name: 'Brand W', color: '#ff8249', kind: 'fire' },
+  { id: 'veigarE', name: 'Veigar E', color: '#b289ff', kind: 'ring' },
   { id: 'chogathQ', name: "Cho’Gath Q", color: '#c4f15b', kind: 'rupture' },
 ]
 
@@ -11,10 +12,10 @@ let W = 1000, H = 560
 const WORLD_W = 1000, WORLD_H = 560
 const pacing = [
   [115, 5.8, 2.5], [135, 5.3, 2.35], [155, 4.8, 2.2], [180, 4.35, 2.05],
-  [210, 3.95, 1.9], [245, 3.55, 1.75], [285, 3.2, 1.6], [330, 2.85, 1.45],
-  [380, 2.5, 1.3], [435, 2.15, 1.15],
+  [210, 3.95, 1.9], [255, 3.45, 1.7], [310, 2.95, 1.5], [375, 2.35, 1.25],
+  [465, 1.65, 1.05], [560, 1.05, 0.85],
 ]
-const predictionChance = [0, 0.08, 0.16, 0.24, 0.34, 0.44, 0.54, 0.64, 0.74, 0.84]
+const predictionChance = [0, 0.08, 0.16, 0.24, 0.34, 0.46, 0.58, 0.72, 0.88, 0.98]
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n))
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
 const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })
@@ -26,7 +27,7 @@ const segmentDistance = (p, a, b) => {
 
 export function newArena(level = 0) {
   const player = { x: WORLD_W / 2, y: WORLD_H / 2 }
-  return { player, target: { ...player }, level, lives: 3, elapsed: 0, spawn: 1.5, threats: [], dodged: 0, invulnerable: 0, click: null }
+  return { player, target: { ...player }, level, lives: 3, elapsed: 0, spawn: 1.5, threats: [], pending: [], dodged: 0, invulnerable: 0, click: null }
 }
 
 export function camera(arena, fixedPlayer) {
@@ -88,13 +89,15 @@ function spawnThreat(arena, settings) {
   const start = moving ? origin : { x: aim.x + dx * reach, y: aim.y + dy * reach }
   const end = moving ? { x: aim.x - dx * far, y: aim.y - dy * far } : { x: aim.x - dx * reach, y: aim.y - dy * reach }
   const travel = distance(origin, aim) / (200 + arena.level * 22)
-  const radius = spell.kind === 'fire' ? 82 : 68
+  const radius = spell.kind === 'ring' ? 105 : spell.kind === 'fire' ? 82 : 68
   const threat = { ...spell, age: 0, start, end, origin, center: aim, angle, speed, radius, hit: false, predicted }
   if (spell.kind === 'orb') {
     threat.travel = travel
     threat.duration = travel + warning + 0.24
   } else if (spell.kind === 'beam') {
     threat.duration = warning + 0.22
+  } else if (spell.kind === 'ring') {
+    threat.duration = warning + 0.45
   } else if (spell.kind === 'fire' || spell.kind === 'rupture') {
     threat.duration = warning + 0.23
   } else {
@@ -110,6 +113,7 @@ function projectile(t) {
 
 function dangerous(t, p) {
   if (t.kind === 'orb') return t.age >= t.duration - 0.24 && distance(p, t.center) < t.radius + 12
+  if (t.kind === 'ring') return t.age >= t.duration - 0.45 && Math.abs(distance(p, t.center) - t.radius) < 19
   if (t.kind === 'beam') return t.age >= t.duration - 0.22 && segmentDistance(p, t.start, t.end) < 33
   if (t.kind === 'fire' || t.kind === 'rupture') return t.age >= t.duration - 0.23 && distance(p, t.center) < t.radius + 12
   return distance(p, projectile(t)) < 25
@@ -131,10 +135,18 @@ export function stepArena(arena, dt, settings, onSound) {
     spawnThreat(arena, settings)
     onSound(arena.threats[arena.threats.length - 1]?.id || 'cast')
     arena.spawn = (pacing[arena.level] || pacing[0])[1] * (0.95 + Math.random() * 0.1)
+    if (arena.level >= 7 && Math.random() < [0.35, 0.65, 0.9][arena.level - 7]) arena.pending.push(0.35)
+    if (arena.level === 9 && Math.random() < 0.4) arena.pending.push(0.7)
   }
+  arena.pending = (arena.pending || []).filter(delay => {
+    if (delay > dt) return true
+    spawnThreat(arena, settings)
+    onSound(arena.threats[arena.threats.length - 1]?.id || 'cast')
+    return false
+  }).map(delay => delay - dt)
   for (const t of arena.threats) {
     t.age += dt
-    if (!t.cued && ['orb', 'beam', 'fire', 'rupture'].includes(t.kind) && t.age >= t.duration - 0.24) {
+    if (!t.cued && ['orb', 'beam', 'fire', 'rupture', 'ring'].includes(t.kind) && t.age >= t.duration - 0.24) {
       t.cued = true
       onSound('impact')
     }
@@ -182,7 +194,14 @@ export function drawArena(ctx, arena, settings) {
   for (const t of arena.threats) {
     ctx.save()
     ctx.strokeStyle = t.color; ctx.fillStyle = t.color
-    if (t.kind === 'beam') {
+    if (t.kind === 'ring') {
+      const active = t.age >= t.duration - 0.45
+      ctx.globalAlpha = active ? 0.95 : 0.4
+      ctx.lineWidth = active ? 16 : 3
+      if (!active) ctx.setLineDash([9, 7])
+      ctx.beginPath(); ctx.arc(t.center.x, t.center.y, t.radius, 0, Math.PI * 2); ctx.stroke()
+      ctx.setLineDash([])
+    } else if (t.kind === 'beam') {
       ctx.globalAlpha = t.age >= t.duration - 0.22 ? 0.95 : 0.22
       ctx.lineWidth = t.age >= t.duration - 0.22 ? 48 : 56
       ctx.beginPath(); ctx.moveTo(t.start.x, t.start.y); ctx.lineTo(t.end.x, t.end.y); ctx.stroke()

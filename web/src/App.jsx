@@ -93,7 +93,7 @@ export default function App() {
   const [champLoading, setChampLoading] = useState(false)
   const [mastery, setMastery] = useState(null)
   const [masteryLoading, setMasteryLoading] = useState(false)
-  const [view, setView] = useState('lfg')
+  const [view, setView] = useState(() => new URLSearchParams(window.location.search).has('connectDiscord') ? 'lfg' : 'profile')
   const [ownProfile, setOwnProfile] = useState(false)
 
   const [activeVod, setActiveVod] = useState(null)
@@ -641,17 +641,17 @@ export default function App() {
       {!isTauri() && (
         <>
           <header className="web-global-nav">
-            <a className="web-global-brand" href="/" onClick={(event) => { event.preventDefault(); setView('lfg') }}>
+            <a className="web-global-brand" href="/" onClick={(event) => { event.preventDefault(); setView('profile') }}>
               <img src="/rifthelper-avatar.png" alt="" /> <span>Rift<span>Helper</span></span>
             </a>
             <nav className="web-section-nav" aria-label="Secciones principales">
+              <button className={view === 'profile' ? 'active' : ''} onClick={() => setView('profile')}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg>
+                {lang === 'es' ? 'Perfil' : 'Profile'}
+              </button>
               <button className={view === 'lfg' ? 'active' : ''} onClick={() => setView('lfg')}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
                 {lang === 'es' ? 'Buscar equipo' : 'Find a team'}
-              </button>
-              <button className={view === 'profile' ? 'active' : ''} onClick={() => setView('profile')}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg>
-                {lang === 'es' ? 'Estadísticas' : 'Statistics'}
               </button>
               <button className={view === 'cooldowns' ? 'active' : ''} onClick={() => setView('cooldowns')}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>

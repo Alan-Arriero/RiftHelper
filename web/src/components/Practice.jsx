@@ -50,7 +50,7 @@ function makeAudio() {
       const now = context.currentTime
       const oscillator = context.createOscillator()
       const gain = context.createGain()
-      const notes = { cast: [460, 690, 0.09], luxE: [420, 840, 0.24], luxR: [350, 1100, 0.28], ezQ: [720, 980, 0.09], ahriQ: [620, 880, 0.16], brandW: [220, 480, 0.17], chogathQ: [260, 120, 0.18], impact: [280, 95, 0.16], dodge: [740, 1040, 0.12], hit: [180, 75, 0.19], click: [560, 420, 0.045] }
+      const notes = { cast: [460, 690, 0.09], luxE: [420, 840, 0.24], luxR: [350, 1100, 0.28], ezQ: [720, 980, 0.09], ahriQ: [620, 880, 0.16], brandW: [220, 480, 0.17], chogathQ: [260, 120, 0.18], veigarE: [310, 730, 0.22], impact: [280, 95, 0.16], dodge: [740, 1040, 0.12], hit: [180, 75, 0.19], click: [560, 420, 0.045] }
       const [from, to, duration] = notes[kind] || notes.click
       oscillator.type = 'sine'
       oscillator.frequency.setValueAtTime(from, now)
@@ -68,7 +68,12 @@ function makeAudio() {
 
 export default function Practice({ lang }) {
   const w = words[lang] || words.en
-  const [settings, setSettings] = useState(() => ({ ...defaults, ...read('rh-practice-settings', {}) }))
+  const [settings, setSettings] = useState(() => {
+    const saved = read('rh-practice-settings', {})
+    const next = { ...defaults, ...saved }
+    if (!saved.spellVersion && !next.spells.includes('veigarE')) next.spells = [...next.spells, 'veigarE']
+    return { ...next, spellVersion: 1 }
+  })
   const [unlocked, setUnlocked] = useState(() => Math.max(0, Math.min(9, Number(read('rh-practice-rank-unlocked', Math.floor(Number(read('rh-practice-unlocked', 0)) * 0.9))) || 0)))
   const [level, setLevel] = useState(() => settings.autoScale
     ? Math.max(0, Math.min(unlocked, Number(read('rh-practice-rank-resume', Math.floor(Number(read('rh-practice-resume', 0)) * 0.9))) || 0))
@@ -253,7 +258,7 @@ export default function Practice({ lang }) {
         </section>
         <section>
         <h2>{w.level}</h2><p>{settings.autoScale && mode === 'challenge' ? w.unlocked : w.fixed}</p>
-        <label className="practice-toggle"><span>{w.autoScale}</span><input type="checkbox" checked={settings.autoScale} disabled={phase === 'running' || phase === 'paused' || mode === 'free'} onChange={e => selectProgression(e.target.checked)} /></label>
+        {mode === 'challenge' && <label className="practice-toggle"><span>{w.autoScale}</span><input type="checkbox" checked={settings.autoScale} disabled={phase === 'running' || phase === 'paused'} onChange={e => selectProgression(e.target.checked)} /></label>}
         <div className="practice-levels">{ranks.map(([id], n) => {
           const locked = settings.autoScale && mode === 'challenge' && n > unlocked
           return <button key={id} disabled={locked || phase === 'running' || phase === 'paused'} title={locked ? w.locked : rankName(n, lang)} aria-pressed={level === n} className={level === n ? 'selected' : ''} onClick={() => {
