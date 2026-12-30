@@ -3,6 +3,11 @@ import { t } from '../i18n.js'
 import { isTauri } from '../tauri.js'
 
 const ICONS = {
+  practice: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="m5 3 14 10-7 1-3 6zM15 17l3 4m0-7 3 2" />
+    </svg>
+  ),
   lfg: (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="12" cy="12" r="8" />
@@ -40,6 +45,7 @@ const NAV_ITEMS = [
   { id: 'lfg', icon: 'lfg', label: 'Find a team', labelEs: 'Buscar equipo' },
   { id: 'profile', icon: 'profile', label: 'Profile', labelEs: 'Perfil' },
   { id: 'cooldowns', icon: 'cooldowns', label: 'Cooldowns', labelEs: 'Cooldowns' },
+  { id: 'practice', icon: 'practice', label: 'Practice', labelEs: 'Práctica' },
   { id: 'rift-timeline', icon: 'timeline', label: 'Rift Timeline', labelEs: 'Rift Timeline' },
 ]
 
@@ -53,7 +59,7 @@ export default function NavSidebar({ view, onNavigate, lang, onSettingsOpen, rif
   const hoverTimerRef = useRef(null)
 
   useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth <= 920)
+    const check = () => setIsMobile(!isTauri() && window.innerWidth <= 920)
     check()
     window.addEventListener('resize', check)
     return () => window.removeEventListener('resize', check)
@@ -73,16 +79,9 @@ export default function NavSidebar({ view, onNavigate, lang, onSettingsOpen, rif
   }, [])
 
   useEffect(() => {
-    if (!isMobile) {
-      document.body.classList.toggle('sidebar-expanded', hovered)
-      return () => document.body.classList.remove('sidebar-expanded')
-    }
-  }, [hovered, isMobile])
-
-  useEffect(() => {
-    document.body.classList.toggle('sidebar-expanded', isMobile && mobileOpen)
+    document.body.classList.toggle('sidebar-expanded', isMobile ? mobileOpen : hovered)
     return () => document.body.classList.remove('sidebar-expanded')
-  }, [mobileOpen, isMobile])
+  }, [hovered, mobileOpen, isMobile])
 
   const handleNav = useCallback((id) => {
     onNavigate(id)

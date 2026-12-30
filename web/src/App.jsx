@@ -20,6 +20,9 @@ import Cooldowns from './components/Cooldowns.jsx'
 import VODPlayer from './components/VODPlayer.jsx'
 import AppSettings from './components/AppSettings.jsx'
 import HeroTypewriter from './components/HeroTypewriter.jsx'
+import Practice from './components/Practice.jsx'
+import UpdateNotice from './components/UpdateNotice.jsx'
+import './desktop-layout.css'
 import { fetchSummoner, fetchLatestMatch, fetchLiveGame, fetchMastery, fetchChampions, fetchChampion } from './api.js'
 import { retryPendingMatches, loadVodsRaw, saveVodsRaw, backfillVodRoles } from './match-resolver.js'
 import { isTauri, getRiotClientSession, notifyGameEnded, startRecordingTauri, stopRecordingTauri, getAutoRecord, isLolWindowOpen, getLastGameMode, deleteVodFiles, getFocusAfterGame, focusWindow, localFileSrc } from './tauri.js'
@@ -51,6 +54,22 @@ function queueName(id) {
   return n || (id ? `Queue ${id}` : '')
 }
 
+function fitLfgFrame(frame) {
+  const doc = frame.contentDocument
+  if (!doc) return () => {}
+  const main = doc.querySelector('main')
+  if (!main) return () => {}
+  const resize = () => {
+    const height = Math.ceil(main.getBoundingClientRect().bottom + (doc.defaultView?.scrollY || 0))
+    frame.style.height = Math.max(height, window.innerHeight - 80) + 'px'
+  }
+  const observer = new ResizeObserver(resize)
+  observer.observe(main)
+  window.addEventListener('resize', resize)
+  resize()
+  return () => { observer.disconnect(); window.removeEventListener('resize', resize) }
+}
+
 export default function App() {
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -74,7 +93,7 @@ export default function App() {
   const [champLoading, setChampLoading] = useState(false)
   const [mastery, setMastery] = useState(null)
   const [masteryLoading, setMasteryLoading] = useState(false)
-  const [view, setView] = useState(() => isTauri() ? 'profile' : 'lfg')
+  const [view, setView] = useState('lfg')
   const [ownProfile, setOwnProfile] = useState(false)
 
   const [activeVod, setActiveVod] = useState(null)
@@ -97,6 +116,11 @@ export default function App() {
   const latestMatchRef = useRef(null)
   const busyRef = useRef(false)
   const loadRef = useRef(null)
+  const lfgFrameCleanup = useRef(null)
+  useEffect(() => () => lfgFrameCleanup.current?.(), [])
+  useEffect(() => {
+    if (view !== 'lfg') { lfgFrameCleanup.current?.(); lfgFrameCleanup.current = null }
+  }, [view])
 
   useEffect(() => {
     loadRef.current = load
@@ -113,26 +137,6 @@ export default function App() {
 
   useEffect(() => {
     fetchChampions().then(setChampions).catch(() => {})
-  }, [])
-
-  useEffect(() => {
-    if (!isTauri() || !import.meta.env.PROD) return
-    let cancelled = false
-    const installAvailableUpdate = async () => {
-      try {
-        const { check } = await import('@tauri-apps/plugin-updater')
-        const update = await check()
-        if (!update || cancelled) return
-        await update.downloadAndInstall()
-        if (cancelled) return
-        const { relaunch } = await import('@tauri-apps/plugin-process')
-        await relaunch()
-      } catch (updateError) {
-        console.error('RiftHelper automatic update failed:', updateError)
-      }
-    }
-    installAvailableUpdate()
-    return () => { cancelled = true }
   }, [])
 
   useEffect(() => {
@@ -155,7 +159,19 @@ export default function App() {
       const languageSelect = lfgDocument.querySelector('#pageLanguage')
       if (languageSelect) languageSelect.value = lang
     }
+    lfgFrame?.contentWindow?.postMessage({ type: 'rifthelper-language', lang }, window.location.origin)
   }, [lang])
+
+  useEffect(() => {
+    if (!isTauri()) return
+    const handleLfg = async event => {
+      if (event.origin !== window.location.origin || event.source !== document.querySelector('.lfg-embed')?.contentWindow || event.data?.type !== 'rifthelper-open-lfg') return
+      const { open } = await import('@tauri-apps/plugin-shell')
+      await open('https://rift-helper.com/?connectDiscord=1').catch(console.warn)
+    }
+    window.addEventListener('message', handleLfg)
+    return () => window.removeEventListener('message', handleLfg)
+  }, [])
 
   const load = async (name, tag, silent = false) => {
     setError('')
@@ -621,6 +637,7 @@ export default function App() {
   return (
     <div className={`app ${view === 'rift-timeline' && activeVod ? 'app-full' : ''} ${isTauri() ? '' : 'app-web'}`}>
       <Tooltip />
+      {isTauri() && import.meta.env.PROD && <UpdateNotice lang={lang} />}
       {!isTauri() && (
         <>
           <header className="web-global-nav">
@@ -630,20 +647,24 @@ export default function App() {
             <nav className="web-section-nav" aria-label="Secciones principales">
               <button className={view === 'lfg' ? 'active' : ''} onClick={() => setView('lfg')}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
-                Buscar equipo
+                {lang === 'es' ? 'Buscar equipo' : 'Find a team'}
               </button>
               <button className={view === 'profile' ? 'active' : ''} onClick={() => setView('profile')}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg>
-                Estadísticas
+                {lang === 'es' ? 'Estadísticas' : 'Statistics'}
               </button>
               <button className={view === 'cooldowns' ? 'active' : ''} onClick={() => setView('cooldowns')}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
                 Cooldowns
               </button>
+              <button className={view === 'practice' ? 'active' : ''} onClick={() => setView('practice')}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 3 14 10-7 1-3 6zM15 17l3 4m0-7 3 2"/></svg>
+                {lang === 'es' ? 'Práctica' : 'Practice'}
+              </button>
             </nav>
             <div className="web-nav-actions">
               <button className="web-settings-button" onClick={() => setSettingsOpen(true)} aria-label={t(lang, 'settings')} title={t(lang, 'settings')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.62.06-.94s-.02-.63-.07-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.1 7.1 0 0 0-1.63-.94l-.36-2.54A.49.49 0 0 0 13.89 2h-3.78a.49.49 0 0 0-.49.42L9.26 4.96c-.59.23-1.14.55-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.72 8.48a.5.5 0 0 0 .12.64l2.03 1.58c-.05.31-.07.63-.07.94s.02.63.07.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.12.2.36.29.6.22l2.39-.96c.49.39 1.04.71 1.63.94l.36 2.54c.04.24.25.42.49.42h3.78c.24 0 .45-.18.49-.42l.36-2.54c.59-.23 1.14-.55 1.63-.94l2.39.96c.24.09.48-.01.6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button>
-              <a className="web-desktop-cta" href="/download">App de escritorio <span>↗</span></a>
+              <a className="web-desktop-cta" href="/download">{lang === 'es' ? 'App de escritorio' : 'Desktop app'} <span>↗</span></a>
             </div>
           </header>
           {view === 'profile' && <div className="web-summoner-search">
@@ -668,8 +689,10 @@ export default function App() {
 
       {view === 'lfg' ? (
         <main className="content lfg-hub-content">
-          <iframe className="lfg-embed" src="/lfg.html" title="RiftHelper LFG" onLoad={event => {
+          <iframe className="lfg-embed" src={isTauri() ? '/lfg.html?desktop=1' : new URLSearchParams(window.location.search).has('connectDiscord') ? '/lfg.html?connectDiscord=1' : '/lfg.html'} title="RiftHelper LFG" onLoad={event => {
             const frame = event.currentTarget
+            lfgFrameCleanup.current?.()
+            lfgFrameCleanup.current = fitLfgFrame(frame)
             const languageSelect = frame.contentDocument?.querySelector('#pageLanguage')
             if (languageSelect) {
               for (const { code, label } of LANGS) {
@@ -686,8 +709,11 @@ export default function App() {
               languageSelect.addEventListener('change', () => setLang(languageSelect.value))
             }
             frame.contentWindow?.postMessage({ type: 'rifthelper-theme', theme }, window.location.origin)
+            frame.contentWindow?.postMessage({ type: 'rifthelper-language', lang }, window.location.origin)
           }} />
         </main>
+      ) : view === 'practice' ? (
+        <main className="content"><Practice lang={lang} /></main>
       ) : view === 'rift-timeline' && activeVod ? (
         (() => {
           const isCompetitiveQueue = /solo|flex/i.test(activeVod.queue || '')

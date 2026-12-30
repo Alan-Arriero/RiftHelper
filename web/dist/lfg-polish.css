@@ -1,0 +1,7 @@
+body[data-theme="light"] .empty strong { color: #435878; }
+body[data-theme="light"] .eyebrow { color: #087c88; }
+body[data-theme="light"] .hero h1 span { color: #078e99; }
+body[data-theme="light"] .role-sub,
+body[data-theme="light"] .role-count { color: #536982; }
+body[data-theme="light"] .stat b { color: #427600; }
+body[data-theme="light"] .tab.active { border-color: #48899a; }

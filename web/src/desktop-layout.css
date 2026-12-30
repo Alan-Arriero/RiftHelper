@@ -1,0 +1,28 @@
+.app:not(.app-web):not(.app-full) {
+  width: 100%;
+  max-width: none;
+  padding: 0 0 48px;
+}
+.app:not(.app-web) > .content,
+.app:not(.app-web) > .topbar-icon-rail {
+  width: calc(100% - 64px);
+  margin-left: 64px;
+  min-width: 0;
+  transition: width .28s cubic-bezier(.22, 1, .36, 1), margin-left .28s cubic-bezier(.22, 1, .36, 1);
+}
+body.sidebar-expanded .app:not(.app-web) > .content,
+body.sidebar-expanded .app:not(.app-web) > .topbar-icon-rail {
+  width: calc(100% - 260px);
+  margin-left: 260px;
+}
+.app:not(.app-web) .summoner-topbar .topbar-left { width: 100%; }
+.lfg-embed { min-height: calc(100vh - 80px); }
+@media (max-width: 920px) {
+  .app:not(.app-web) .nav-sidebar { transform: none; width: 64px; z-index: 1000; }
+  .app:not(.app-web) .nav-sidebar.expanded { width: 260px; }
+  .app:not(.app-web) .nav-hover-trigger { display: block; }
+  .app:not(.app-web) .nav-sidebar:not(.expanded) .nav-item-label,
+  .app:not(.app-web) .nav-sidebar:not(.expanded) .nav-brand-text,
+  .app:not(.app-web) .nav-sidebar:not(.expanded) .nav-item-indicator { opacity: 0; width: 0; }
+  .app:not(.app-web) .topbar-icon-rail { padding-left: 16px !important; }
+}

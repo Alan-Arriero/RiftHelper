@@ -1,66 +1,14 @@
 import { lazy, Suspense, useState } from 'react'
 import Img from './Img.jsx'
 import { fmtNum, kdaRatio, sortPlayers, timeAgo } from '../utils.js'
-import { accoladeColor, accoladeDescription, accoladeTitle, queueLabel, t } from '../i18n.js'
+import { queueLabel, t } from '../i18n.js'
+import AccoladeBadge from './AccoladeBadge.jsx'
 import PlayerRow from './PlayerRow.jsx'
 
 const MatchMetrics = lazy(() => import('./MatchMetrics.jsx'))
 const MatchBuild = lazy(() => import('./MatchBuild.jsx'))
 
 const ARENA_QUEUES = [1700, 1710, 1740, 1750]
-
-function fallbackAccolades(players) {
-  if (!players?.length) return players
-
-  const teamKills = new Map()
-  const teamGold = new Map()
-  for (const player of players) {
-    teamKills.set(player.team, (teamKills.get(player.team) || 0) + (player.kills || 0))
-    teamGold.set(player.team, (teamGold.get(player.team) || 0) + (player.gold || 0))
-  }
-
-  const metrics = players.map((player) => ({
-    kda: ((player.kills || 0) + (player.assists || 0)) / Math.max(1, player.deaths || 0),
-    gold_share: (player.gold || 0) / Math.max(1, teamGold.get(player.team) || 0),
-    damage: player.damage || 0,
-    vision: player.vision || 0,
-    cs_min: player.cs_per_min || 0,
-    gold: player.gold || 0,
-    kills: player.kills || 0,
-    assists: player.assists || 0,
-    deaths: player.deaths || 0,
-    kp: ((player.kills || 0) + (player.assists || 0)) / Math.max(1, teamKills.get(player.team) || 0),
-  }))
-  const rules = [
-    ['kda_beast', 'kda', 'max', 'positive'], ['team_carry', 'gold_share', 'max', 'positive'],
-    ['damage_dealer', 'damage', 'max', 'positive'], ['visionary', 'vision', 'max', 'positive'],
-    ['cs_machine', 'cs_min', 'max', 'positive'], ['gold_hoarder', 'gold', 'max', 'positive'],
-    ['kill_securer', 'kills', 'max', 'positive'], ['assist_king', 'assists', 'max', 'positive'],
-    ['untouchable', 'deaths', 'min', 'positive'], ['teamfight_presence', 'kp', 'max', 'positive'],
-    ['death_magnet', 'deaths', 'max', 'negative'], ['low_kda', 'kda', 'min', 'negative'],
-    ['low_damage', 'damage', 'min', 'negative'], ['low_vision', 'vision', 'min', 'negative'],
-    ['farm_behind', 'cs_min', 'min', 'negative'], ['low_participation', 'kp', 'min', 'negative'],
-    ['gold_starved', 'gold_share', 'min', 'negative'],
-  ]
-
-  const accolades = players.map(() => [])
-  for (const [key, metric, direction, polarity] of rules) {
-    const values = metrics.map((entry) => entry[metric])
-    if (Math.max(...values) <= 0) continue
-    const extreme = direction === 'max' ? Math.max(...values) : Math.min(...values)
-    players.forEach((_, index) => {
-      if (values[index] !== extreme) return
-      const rank = direction === 'max'
-        ? 1 + values.filter((value) => value > extreme).length
-        : 1 + values.filter((value) => value < extreme).length
-      accolades[index].push({ key, metric, direction, value: Number(values[index].toFixed(2)), rank, polarity })
-    })
-  }
-  return players.map((player, index) => ({
-    ...player,
-    accolades: player.accolades?.length ? player.accolades : accolades[index],
-  }))
-}
 
 function playerAccolades(player, players) {
   const metrics = [
@@ -89,114 +37,13 @@ function playerAccolades(player, players) {
     .slice(0, 1)
 }
 
-function accoladeValue(award) {
-  const value = Number(award.value)
-  if (award.metric === 'teamfight_presence' || award.metric === 'gold_share') return `${(value * 100).toFixed(1)}%`
-  if (award.metric === 'cs_min') return `${value.toFixed(1)} CS/min`
-  return Number.isInteger(value) ? new Intl.NumberFormat().format(value) : value.toFixed(2)
-}
-
-function placeAccoladeTooltip(event) {
-  const badge = event.currentTarget
-  const tooltip = badge.querySelector('.accolade-tooltip')
-  if (!tooltip) return
-
-  const badgeRect = badge.getBoundingClientRect()
-  const tooltipRect = tooltip.getBoundingClientRect()
-  const margin = 12
-  const gap = 9
-  const width = Math.min(tooltipRect.width || 270, window.innerWidth - margin * 2)
-  const left = Math.max(
-    margin,
-    Math.min(badgeRect.left + (badgeRect.width - width) / 2, window.innerWidth - width - margin),
-  )
-  const below = badgeRect.bottom + gap
-  const top = below + tooltipRect.height <= window.innerHeight - margin
-    ? below
-    : Math.max(margin, badgeRect.top - tooltipRect.height - gap)
-
-  tooltip.style.left = `${left}px`
-  tooltip.style.top = `${top}px`
-}
-
-function AccoladePanel({ players, lang }) {
-  const matchPlayers = fallbackAccolades(players).map((player, _, allPlayers) => ({
-    ...player,
-    accolades: playerAccolades(player, allPlayers),
-  }))
-  const ownTeam = matchPlayers.find((player) => player.is_player)?.team
-  const teams = [...new Set(matchPlayers.map((player) => player.team))]
-    .sort((a, b) => Number(b === ownTeam) - Number(a === ownTeam))
-    .map((team) => ({
-      team,
-      own: team === ownTeam,
-      players: matchPlayers.filter((player) => player.team === team),
-    }))
-  return (
-    <section className="accolades-panel">
-      <div className="accolades-heading">
-        <div>
-          <h3>{t(lang, 'matchAccolades')}</h3>
-          <p>{t(lang, 'matchAccoladesDesc')}</p>
-        </div>
-      </div>
-      {matchPlayers.length ? (
-        <div className="accolades-teams">
-          {teams.map((row) => (
-            <div className={`accolade-team-row ${row.own ? 'own-team' : 'opposing-team'}`} key={row.team}>
-              <h4>{t(lang, row.own ? 'accoladeYourTeam' : 'accoladeOpponents')}</h4>
-              <div className="accolades-grid">
-                {row.players.map((p) => (
-                  <article className="accolade-player" key={p.participant_id}>
-                    <div className="accolade-player-head">
-                      <Img src={p.champion_icon} className="accolade-champion" />
-                      <div className="accolade-player-name">
-                        <strong>{p.player_name || p.champion}</strong>
-                        <span>{p.champion} · {p.kills}/{p.deaths}/{p.assists}</span>
-                      </div>
-                    </div>
-                    <div className="accolade-badges">
-                      {p.accolades.map((award) => (
-                        <span
-                          key={award.key}
-                          className={`accolade-badge ${award.polarity}`}
-                          style={{ '--accolade-color': accoladeColor(award.key) }}
-                          tabIndex={0}
-                          onMouseEnter={placeAccoladeTooltip}
-                          onMouseMove={placeAccoladeTooltip}
-                          onFocus={placeAccoladeTooltip}
-                          aria-describedby={`accolade-tip-${p.participant_id}-${award.key}`}
-                        >
-                          <span>{accoladeTitle(lang, award.key)}</span>
-                          <span className="accolade-tooltip" id={`accolade-tip-${p.participant_id}-${award.key}`} role="tooltip">
-                            <strong>{accoladeTitle(lang, award.key)}</strong>
-                            <span>{accoladeDescription(lang, award)}</span>
-                            <b>{accoladeValue(award)}</b>
-                            <small>{t(lang, 'accoladePlace')}: #{award.rank}/{matchPlayers.length}</small>
-                          </span>
-                        </span>
-                      ))}
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <p className="accolades-empty">{t(lang, 'matchAccoladesEmpty')}</p>
-      )}
-    </section>
-  )
-}
-
 function nameOf(entry, lang) {
   if (!entry) return ''
   if (typeof entry === 'string') return entry
   return entry[lang] || entry.en || ''
 }
 
-function TeamPanel({ players, teamId, allMaxDamage, lang, onOpenPlayer }) {
+function TeamPanel({ players, teamId, allPlayers, allMaxDamage, lang, onOpenPlayer }) {
   const team = sortPlayers(players.filter((p) => p.team === teamId))
   const won = team.some((p) => p.win)
   const totals = team.reduce(
@@ -232,9 +79,19 @@ function TeamPanel({ players, teamId, allMaxDamage, lang, onOpenPlayer }) {
         <span className="ghead-label">{t(lang, 'cs')}</span>
         <span className="ghead-label">{t(lang, 'visionShort')}</span>
         <span className="ghead-label ghead-build">{t(lang, 'build')}</span>
+        <span className="ghead-label ghead-title">{t(lang, 'accoladeTitleColumn')}</span>
       </div>
       {team.map((p, i) => (
-        <PlayerRow key={i} p={p} lang={lang} maxDamage={allMaxDamage} onOpenPlayer={onOpenPlayer} />
+        <PlayerRow
+          key={i}
+          p={p}
+          lang={lang}
+          maxDamage={allMaxDamage}
+          onOpenPlayer={onOpenPlayer}
+          accolade={playerAccolades(p, allPlayers)[0]}
+          accoladePlayerCount={allPlayers.length}
+          accoladePlayerId={p.participant_id || p.puuid || p.player_name || p.champion}
+        />
       ))}
     </div>
   )
@@ -260,9 +117,19 @@ function ArenaPanel({ players, lang, onOpenPlayer, allMaxDamage }) {
         <span className="ghead-label">{t(lang, 'cs')}</span>
         <span className="ghead-label">{t(lang, 'visionShort')}</span>
         <span className="ghead-label ghead-build">{t(lang, 'build')}</span>
+        <span className="ghead-label ghead-title">{t(lang, 'accoladeTitleColumn')}</span>
       </div>
       {sorted.map((p, i) => (
-        <PlayerRow key={i} p={p} lang={lang} maxDamage={allMaxDamage} onOpenPlayer={onOpenPlayer} />
+        <PlayerRow
+          key={i}
+          p={p}
+          lang={lang}
+          maxDamage={allMaxDamage}
+          onOpenPlayer={onOpenPlayer}
+          accolade={playerAccolades(p, players)[0]}
+          accoladePlayerCount={players.length}
+          accoladePlayerId={p.participant_id || p.puuid || p.player_name || p.champion}
+        />
       ))}
     </div>
   )
@@ -392,6 +259,7 @@ export default function MatchCard({ match, lang, puuid, onOpenPlayer }) {
                   <TeamPanel
                     players={match.players}
                     teamId={100}
+                  allPlayers={match.players}
                     lang={lang}
                     onOpenPlayer={onOpenPlayer}
                     allMaxDamage={Math.max(...match.players.map((p) => p.damage || 0))}
@@ -399,6 +267,7 @@ export default function MatchCard({ match, lang, puuid, onOpenPlayer }) {
                   <TeamPanel
                     players={match.players}
                     teamId={200}
+                  allPlayers={match.players}
                     lang={lang}
                     onOpenPlayer={onOpenPlayer}
                     allMaxDamage={Math.max(...match.players.map((p) => p.damage || 0))}
@@ -406,7 +275,6 @@ export default function MatchCard({ match, lang, puuid, onOpenPlayer }) {
                 </>
               )}
             </div>
-            <AccoladePanel players={match.players} lang={lang} />
           </div>
         ) : tab === 'metrics' ? (
           <Suspense

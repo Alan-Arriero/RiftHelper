@@ -1,0 +1,195 @@
+export const SPELLS = [
+  { id: 'luxE', name: 'Lux E', color: '#b985ff', kind: 'orb' },
+  { id: 'luxR', name: 'Lux R', color: '#ffe18a', kind: 'beam' },
+  { id: 'ezQ', name: 'Ezreal Q', color: '#48e7ff', kind: 'line' },
+  { id: 'ahriQ', name: 'Ahri Q', color: '#ff72bc', kind: 'return' },
+  { id: 'brandW', name: 'Brand W', color: '#ff8249', kind: 'fire' },
+  { id: 'chogathQ', name: "Cho’Gath Q", color: '#c4f15b', kind: 'rupture' },
+]
+
+const W = 1000, H = 560, WORLD_W = 1000, WORLD_H = 560
+const clamp = (n, a, b) => Math.max(a, Math.min(b, n))
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })
+const segmentDistance = (p, a, b) => {
+  const dx = b.x - a.x, dy = b.y - a.y
+  const t = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1)
+  return distance(p, lerp(a, b, t))
+}
+
+export function newArena(level = 0) {
+  const player = { x: WORLD_W / 2, y: WORLD_H / 2 }
+  return { player, target: { ...player }, level, lives: 3, elapsed: 0, spawn: 0.7, threats: [], dodged: 0, invulnerable: 0, click: null }
+}
+
+export function camera(arena, fixedPlayer) {
+  return fixedPlayer
+    ? { x: arena.player.x - W / 2, y: arena.player.y - H / 2 }
+    : { x: (WORLD_W - W) / 2, y: (WORLD_H - H) / 2 }
+}
+
+export function pointerTarget(arena, x, y, centered) {
+  const cam = camera(arena, centered)
+  arena.target = { x: clamp(x + cam.x, 18, WORLD_W - 18), y: clamp(y + cam.y, 18, WORLD_H - 18) }
+  arena.click = { ...arena.target, age: 0 }
+}
+
+function spawnThreat(arena, settings) {
+  const choices = SPELLS.filter(s => settings.spells.includes(s.id))
+  if (!choices.length) return
+  const spell = choices[Math.floor(Math.random() * choices.length)]
+  const p = arena.player, cam = camera(arena, settings.centered)
+  const angle = Math.random() * Math.PI * 2
+  const dx = Math.cos(angle), dy = Math.sin(angle)
+  const reach = Math.hypot(W, H) + 120
+  const edgeX = dx > 0 ? (cam.x + W - p.x) / dx : dx < 0 ? (cam.x - p.x) / dx : Infinity
+  const edgeY = dy > 0 ? (cam.y + H - p.y) / dy : dy < 0 ? (cam.y - p.y) / dy : Infinity
+  const edge = Math.min(edgeX, edgeY) + 35
+  const origin = { x: p.x + dx * edge, y: p.y + dy * edge }
+  const farX = dx > 0 ? (p.x - cam.x) / dx : dx < 0 ? (p.x - cam.x - W) / dx : Infinity
+  const farY = dy > 0 ? (p.y - cam.y) / dy : dy < 0 ? (p.y - cam.y - H) / dy : Infinity
+  const far = Math.min(farX, farY) + 35
+  const moving = spell.kind === 'line' || spell.kind === 'return'
+  const start = moving ? origin : { x: p.x + dx * reach, y: p.y + dy * reach }
+  const end = moving ? { x: p.x - dx * far, y: p.y - dy * far } : { x: p.x - dx * reach, y: p.y - dy * reach }
+  const level = arena.level
+  const speed = 230 + level * 37
+  const travel = distance(origin, p) / speed
+  const radius = spell.kind === 'fire' ? 82 : 68
+  const threat = { ...spell, age: 0, start, end, origin, center: { ...p }, angle, speed, radius, hit: false }
+  if (spell.kind === 'orb') {
+    threat.travel = travel
+    threat.duration = travel + 1.05 - level * 0.07 + 0.24
+  } else if (spell.kind === 'beam') {
+    threat.duration = 1.45 - level * 0.10
+  } else if (spell.kind === 'fire' || spell.kind === 'rupture') {
+    threat.duration = 1.35 - level * 0.08
+  } else {
+    threat.duration = distance(start, end) / speed * (spell.kind === 'return' ? 2 : 1)
+  }
+  arena.threats.push(threat)
+}
+
+function projectile(t) {
+  const fraction = clamp(t.age * t.speed / distance(t.start, t.end), 0, 2)
+  return lerp(t.start, t.end, fraction > 1 ? 2 - fraction : fraction)
+}
+
+function dangerous(t, p) {
+  if (t.kind === 'orb') return t.age >= t.duration - 0.24 && distance(p, t.center) < t.radius + 12
+  if (t.kind === 'beam') return t.age >= t.duration - 0.22 && segmentDistance(p, t.start, t.end) < 33
+  if (t.kind === 'fire' || t.kind === 'rupture') return t.age >= t.duration - 0.23 && distance(p, t.center) < t.radius + 12
+  return distance(p, projectile(t)) < 25
+}
+
+export function stepArena(arena, dt, settings, onSound) {
+  const p = arena.player
+  const d = distance(p, arena.target)
+  const move = Math.min(d, settings.speed * dt)
+  if (d > 0) {
+    p.x += (arena.target.x - p.x) / d * move
+    p.y += (arena.target.y - p.y) / d * move
+  }
+  arena.elapsed += dt
+  arena.invulnerable = Math.max(0, arena.invulnerable - dt)
+  if (arena.click && (arena.click.age += dt) > 0.55) arena.click = null
+  arena.spawn -= dt
+  if (arena.spawn <= 0) {
+    spawnThreat(arena, settings)
+    onSound(arena.threats[arena.threats.length - 1]?.id || 'cast')
+    arena.spawn = Math.max(0.65, 3.2 - arena.level * 0.48) * (0.85 + Math.random() * 0.3)
+  }
+  for (const t of arena.threats) {
+    t.age += dt
+    if (!t.cued && ['orb', 'beam', 'fire', 'rupture'].includes(t.kind) && t.age >= t.duration - 0.24) {
+      t.cued = true
+      onSound('impact')
+    }
+    if (!t.hit && dangerous(t, p)) {
+      t.hit = true
+      if (arena.invulnerable <= 0) {
+        arena.lives -= 1
+        arena.invulnerable = 0.8
+        onSound('hit')
+      }
+    }
+  }
+  arena.threats = arena.threats.filter(t => {
+    if (t.age < t.duration) return true
+    if (!t.hit) { arena.dodged++; onSound('dodge') }
+    return false
+  })
+}
+
+export function drawArena(ctx, arena, settings) {
+  const cam = camera(arena, settings.centered)
+  ctx.clearRect(0, 0, W, H)
+  const bg = ctx.createLinearGradient(0, 0, W, H)
+  bg.addColorStop(0, '#101629'); bg.addColorStop(1, '#080d19')
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H)
+  ctx.save()
+  ctx.translate(-cam.x, -cam.y)
+  ctx.lineWidth = 1
+  ctx.strokeStyle = 'rgba(77, 185, 218, .12)'
+  ctx.beginPath()
+  for (let x = Math.floor(cam.x / 40) * 40; x <= cam.x + W; x += 40) { ctx.moveTo(x, cam.y); ctx.lineTo(x, cam.y + H) }
+  for (let y = Math.floor(cam.y / 40) * 40; y <= cam.y + H; y += 40) { ctx.moveTo(cam.x, y); ctx.lineTo(cam.x + W, y) }
+  ctx.stroke()
+  ctx.strokeStyle = '#43859a'; ctx.lineWidth = 3; ctx.strokeRect(0, 0, WORLD_W, WORLD_H)
+  if (settings.guides) {
+    ctx.strokeStyle = 'rgba(152, 128, 255, .18)'
+    ctx.beginPath()
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4
+      ctx.moveTo(arena.player.x, arena.player.y)
+      ctx.lineTo(arena.player.x + Math.cos(a) * 150, arena.player.y + Math.sin(a) * 150)
+    }
+    ctx.stroke()
+  }
+  for (const t of arena.threats) {
+    ctx.save()
+    ctx.strokeStyle = t.color; ctx.fillStyle = t.color
+    if (t.kind === 'beam') {
+      ctx.globalAlpha = t.age >= t.duration - 0.22 ? 0.95 : 0.22
+      ctx.lineWidth = t.age >= t.duration - 0.22 ? 48 : 56
+      ctx.beginPath(); ctx.moveTo(t.start.x, t.start.y); ctx.lineTo(t.end.x, t.end.y); ctx.stroke()
+      ctx.globalAlpha = 0.9; ctx.lineWidth = 2
+      ctx.setLineDash(t.age < t.duration - 0.22 ? [12, 8] : [])
+      ctx.stroke(); ctx.setLineDash([])
+    } else if (['orb', 'fire', 'rupture'].includes(t.kind)) {
+      const active = t.age >= t.duration - 0.24
+      const charge = clamp(t.age / t.duration, 0, 1)
+      ctx.globalAlpha = active ? 0.72 : 0.17
+      ctx.beginPath(); ctx.arc(t.center.x, t.center.y, t.radius, 0, Math.PI * 2); ctx.fill()
+      ctx.globalAlpha = 0.9; ctx.lineWidth = 2
+      ctx.beginPath(); ctx.arc(t.center.x, t.center.y, t.radius, 0, Math.PI * 2); ctx.stroke()
+      ctx.lineWidth = 3
+      ctx.beginPath(); ctx.arc(t.center.x, t.center.y, t.radius * charge, 0, Math.PI * 2); ctx.stroke()
+      if (t.kind === 'orb' && t.age < t.travel) {
+        const q = lerp(t.origin, t.center, t.age / t.travel)
+        ctx.shadowColor = t.color; ctx.shadowBlur = 18
+        ctx.beginPath(); ctx.arc(q.x, q.y, 12, 0, Math.PI * 2); ctx.fill()
+      }
+    } else {
+      const q = projectile(t)
+      ctx.shadowColor = t.color; ctx.shadowBlur = 14
+      ctx.globalAlpha = 0.9
+      ctx.beginPath(); ctx.arc(q.x, q.y, 10, 0, Math.PI * 2); ctx.fill()
+    }
+    ctx.restore()
+  }
+  if (arena.click && settings.ring) {
+    ctx.strokeStyle = '#65f5ff'; ctx.globalAlpha = 1 - arena.click.age / 0.55
+    ctx.lineWidth = 2
+    ctx.beginPath(); ctx.arc(arena.click.x, arena.click.y, 8 + arena.click.age * 36, 0, Math.PI * 2); ctx.stroke()
+    ctx.globalAlpha = 1
+  }
+  ctx.fillStyle = arena.invulnerable > 0 ? '#ff688e' : '#6ef5ff'
+  ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 18
+  ctx.beginPath(); ctx.arc(arena.player.x, arena.player.y, 13, 0, Math.PI * 2); ctx.fill()
+  ctx.shadowBlur = 0; ctx.strokeStyle = '#e5ffff'; ctx.lineWidth = 2
+  ctx.stroke()
+  ctx.restore()
+}
+
+export const ARENA_SIZE = { width: W, height: H }

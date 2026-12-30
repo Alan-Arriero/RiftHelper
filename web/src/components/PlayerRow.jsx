@@ -1,5 +1,6 @@
 import Img from './Img.jsx'
 import { TooltipTarget } from './Tooltip.jsx'
+import AccoladeBadge from './AccoladeBadge.jsx'
 import { fmtNum, kdaRatio } from '../utils.js'
 import { t } from '../i18n.js'
 
@@ -41,7 +42,7 @@ function SpellCell({ s, lang }) {
   )
 }
 
-export default function PlayerRow({ p, lang, maxDamage = 0, onOpenPlayer = () => {} }) {
+export default function PlayerRow({ p, lang, maxDamage = 0, onOpenPlayer = () => {}, accolade, accoladePlayerCount = 10, accoladePlayerId }) {
   const dmgPct = maxDamage > 0 ? Math.min(100, Math.round((p.damage / maxDamage) * 100)) : 0
   return (
     <div className={`grow ${p.is_player ? 'me' : ''}`}>
@@ -163,6 +164,8 @@ export default function PlayerRow({ p, lang, maxDamage = 0, onOpenPlayer = () =>
         ))}
         {p.trinket ? <ItemCell it={p.trinket} lang={lang} /> : null}
       </div>
+
+      <AccoladeBadge award={accolade} lang={lang} playerCount={accoladePlayerCount} playerId={accoladePlayerId} />
     </div>
   )
 }

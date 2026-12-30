@@ -1,0 +1,60 @@
+.practice-page { max-width: 1540px; margin: 0 auto; padding: clamp(18px, 3vw, 42px); color: var(--text); }
+.practice-heading { margin-bottom: 24px; }
+.practice-heading > span { color: var(--cyan); font-size: 11px; font-weight: 850; letter-spacing: .19em; }
+.practice-heading h1 { margin: 5px 0; font-size: clamp(30px, 4vw, 52px); letter-spacing: -.055em; line-height: 1.1; }
+.practice-heading p, .practice-settings p { margin: 6px 0 0; color: var(--muted); line-height: 1.5; }
+.practice-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(235px, 280px); gap: 20px; align-items: start; }
+.practice-main, .practice-settings { min-width: 0; border: 1px solid var(--border); border-radius: 18px; background: var(--card); overflow: hidden; }
+.practice-hud { display: flex; justify-content: space-between; gap: 8px; padding: 16px 20px; }
+.practice-hud > div { display: grid; gap: 3px; }
+.practice-hud small, .practice-controls > span { color: var(--muted); font-size: 11px; font-weight: 700; }
+.practice-hud strong { font-size: 19px; font-variant-numeric: tabular-nums; }
+.practice-hearts { color: var(--pink); letter-spacing: .08em; }
+.practice-arena { position: relative; background: #080d19; border-block: 1px solid var(--border); }
+.practice-arena canvas { width: 100%; aspect-ratio: 1000 / 560; display: block; cursor: crosshair; touch-action: none; }
+.practice-overlay { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; background: rgba(5, 9, 20, .52); pointer-events: none; }
+.practice-overlay-card { pointer-events: auto; text-align: center; max-width: 360px; padding: 20px 24px; border: 1px solid #34778b; border-radius: 16px; background: rgba(13, 23, 40, .94); color: #eef6ff; box-shadow: 0 12px 40px #0006; }
+.practice-overlay-card strong { font-size: 23px; }
+.practice-overlay-card p { color: #b0bfd5; font-size: 13px; margin: 8px 0 14px; }
+.practice-page button { font: inherit; cursor: pointer; border: 1px solid var(--border); border-radius: 9px; color: var(--text); background: var(--panel); padding: 8px 12px; font-size: 13px; font-weight: 700; }
+.practice-page button:hover:not(:disabled), .practice-page button.selected { border-color: var(--cyan); color: var(--cyan); background: var(--hover); }
+.practice-page button:disabled { opacity: .43; cursor: not-allowed; }
+.practice-overlay-card button { background: linear-gradient(110deg, #32d7eb, #a899ff); color: #101729; border: 0; }
+.practice-controls { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 13px 18px; }
+.practice-controls > span { margin-right: auto; }
+.practice-settings { padding: 18px; overflow: visible; }
+.practice-settings h2 { font-size: 14px; margin: 20px 0 7px; }
+.practice-settings h2:first-child { margin-top: 0; }
+.practice-settings p { font-size: 12px; margin-bottom: 8px; }
+.practice-segments, .practice-levels, .practice-spells { display: flex; gap: 6px; flex-wrap: wrap; }
+.practice-segments button { flex: 1; }
+.practice-spells { display: grid; grid-template-columns: 1fr 1fr; }
+.practice-spells button { display: flex; align-items: center; gap: 5px; padding: 7px 6px; font-size: 11px; white-space: nowrap; }
+.practice-spells i { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; }
+.practice-spells button span { margin-left: auto; }
+.practice-levels button { padding: 5px 8px; font-size: 11px; }
+.practice-toggle, .practice-range { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); margin: 9px 0; }
+.practice-toggle input, .practice-range input { accent-color: var(--cyan); }
+.practice-range { flex-direction: column; align-items: stretch; gap: 2px; }
+.practice-range span { display: flex; justify-content: space-between; }
+@media (max-width: 1100px) { .practice-layout { grid-template-columns: minmax(0, 1fr); } .practice-settings { max-width: none; } }
+@media (max-width: 520px) { .practice-hud { padding: 10px; } .practice-hud strong { font-size: 14px; } .practice-overlay-card { padding: 8px 12px; } .practice-overlay-card p { margin: 4px 0; } }
+.update-overlay { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; background: #050916b8; backdrop-filter: blur(7px); padding: 16px; }
+.update-dialog { width: min(420px, 100%); border: 1px solid var(--border); border-radius: 20px; padding: 28px; background: var(--card-solid); color: var(--text); box-shadow: 0 20px 70px #0005, var(--glow-cyan); }
+.update-symbol { display: grid; place-items: center; width: 44px; height: 44px; color: var(--cyan); border: 1px solid var(--border); border-radius: 14px; font-size: 30px; }
+.update-symbol.working { animation: update-spin 1.3s linear infinite; }
+@keyframes update-spin { to { transform: rotate(360deg); } }
+.update-dialog h2 { margin: 15px 0 6px; }
+.update-dialog p { color: var(--muted); font-size: 14px; line-height: 1.5; }
+.update-version { display: inline-block; color: var(--cyan); font-weight: 750; font-size: 12px; }
+.update-progress-area { margin-top: 20px; }
+.update-progress-label, .update-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.update-progress-label { font-size: 12px; margin-bottom: 8px; }
+.update-progress-track { height: 8px; overflow: hidden; border-radius: 20px; background: var(--hover); }
+.update-progress-track span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--cyan), var(--violet)); transition: width .25s ease; }
+.update-progress-track.indeterminate span { width: 35% !important; animation: update-slide 1.2s ease-in-out infinite alternate; }
+@keyframes update-slide { from { transform: translateX(0); } to { transform: translateX(185%); } }
+.update-actions { justify-content: flex-end; margin-top: 22px; }
+.update-actions button { padding: 9px 14px; border-radius: 9px; border: 1px solid var(--border); background: var(--panel); color: var(--text); cursor: pointer; font-weight: 700; }
+.update-actions .update-primary { background: linear-gradient(110deg, var(--cyan), var(--violet)); color: #101729; }
+.update-dialog .update-error { color: var(--red); }
