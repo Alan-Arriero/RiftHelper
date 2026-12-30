@@ -30,9 +30,9 @@ const defaultMods = () => ({
   ultStacks: 1,
 })
 
-/* League of Legends cooldown redn: final = base * 100 / (100 + haste).
-   Ability haste applies to every spell. Ultimate haste stacks additively
-   with ability haste but only affects the ultimate. */
+
+
+
 const cdAfter = (base, ah, ultAh) => (base * 100) / (100 + ah + ultAh)
 
 const fmt = (n) => {

@@ -1,7 +1,7 @@
-/* Highlight clip extraction via Windows Media Foundation transcode.
-   Reads the source MP4 with a Source Reader, re-encodes the [start_sec,
-   end_sec] window to H.264/AAC through a Sink Writer, and writes a fresh,
-   small clip file. Self-contained (no FFmpeg / external binaries). */
+
+
+
+
 
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::{FALSE, RPC_E_CHANGED_MODE, TRUE};
@@ -20,18 +20,18 @@ use windows::Win32::Media::MediaFoundation::{
 };
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
 
-/* Clip re-encode parameters. */
-const VIDEO_BITRATE: u32 = 6_000_000; // 6 Mbps (matches "high" 1080p preset)
-const VIDEO_BITRATE_CAPPED: u32 = 2_600_000; // 2.6 Mbps once we downscale to 720p
+
+const VIDEO_BITRATE: u32 = 6_000_000;
+const VIDEO_BITRATE_CAPPED: u32 = 2_600_000;
 const AUDIO_BITRATE: u32 = 192_000;
 
-/// Serializes every cut across the whole app (see cut_highlight).
+
 static CUT_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-/// Share clips are meant for Discord/browser playback, so there is no point
-/// transcoding a full 4K/1440p source into another huge file: that is slow AND
-/// uploads megabytes. Cap the output to 720p (even dimensions are required by
-/// MF encoders), which is typically 3-6x faster to encode and far smaller.
+
+
+
+
 fn capped_frame_size(size: u64, max_w: u32, max_h: u32) -> u64 {
     let w = ((size >> 32) & 0xFFFF_FFFF) as u32;
     let h = (size & 0xFFFF_FFFF) as u32;
@@ -44,26 +44,26 @@ fn capped_frame_size(size: u64, max_w: u32, max_h: u32) -> u64 {
     pack_ratio(nw.max(2), nh.max(2))
 }
 
-/// Cut `in_path` -> `out_path` for the window [start, end] in seconds.
-/// Returns Ok(()) on success.
+
+
 pub fn cut_highlight(in_path: &str, out_path: &str, start_sec: f64, end_sec: f64) -> Result<(), String> {
     unsafe {
         let hr = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         if hr.is_err() && hr != RPC_E_CHANGED_MODE {
             return Err(format!("CoInitializeEx: {hr:?}"));
         }
-        // Without MFStartup the platform reports MF_E_SHUTDOWN (0xC00D3E85)
-        // and the source/sink objects fail to create, which made every clip
-        // silently fall back to a full VOD copy.
+
+
+
         let mf = MFStartup(MF_VERSION, MFSTARTUP_FULL);
         if mf.is_err() {
             return Err(format!("MFStartup: {mf:?}"));
         }
-        // Globally serialize cuts (worker pre-cuts, the Highlights eager cut,
-        // and on-demand share cuts all land here). Two concurrent Media
-        // Foundation transcodes — even on different VODs — split the CPU and
-        // each one crawls for minutes; that was the "TIMEOUT (300s)" pattern
-        // in the share logs (two [cut] start lines seconds apart, two timeouts).
+
+
+
+
+
         let _cut_guard = match CUT_LOCK.lock() {
             Ok(g) => g,
             Err(poisoned) => poisoned.into_inner(),
@@ -76,7 +76,7 @@ pub fn cut_highlight(in_path: &str, out_path: &str, start_sec: f64, end_sec: f64
 }
 
 unsafe fn cut_highlight_inner(in_path: &str, out_path: &str, start_sec: f64, end_sec: f64) -> Result<(), String> {
-    // The sink writer needs a fresh output file.
+
     if std::path::Path::new(out_path).exists() {
         let _ = std::fs::remove_file(out_path);
     }
@@ -86,11 +86,11 @@ unsafe fn cut_highlight_inner(in_path: &str, out_path: &str, start_sec: f64, end
 
     let in_url = to_wide_url(in_path)?;
 
-    // Source readers / sink writers may want hardware transforms. We ask the
-    // reader to insert a Video Processor MFT too: that is what let us decode to
-    // a 720p NV12 type even on codecs that cannot rescale themselves — without
-    // it MF rejects the resized type (0xC00D36B4) and every cut degrades to a
-    // full-res, multi-minute, sometimes 300s-timeout re-encode.
+
+
+
+
+
     let mut reader_attrs: Option<IMFAttributes> = None;
     MFCreateAttributes(&mut reader_attrs, 2).map_err(|e| format!("reader attrs: {e:?}"))?;
     if let Some(a) = &reader_attrs {
@@ -104,12 +104,12 @@ unsafe fn cut_highlight_inner(in_path: &str, out_path: &str, start_sec: f64, end
     )
     .map_err(|e| format!("MFCreateSourceReaderFromURL: {e:?}"))?;
 
-    // Discover the A/V streams and select them.
-    let mut stream_ids: Vec<(u32, bool)> = Vec::new(); // (index, is_video)
+
+    let mut stream_ids: Vec<(u32, bool)> = Vec::new();
     let mut idx = 0u32;
     let mut last_err = 0i32;
     loop {
-        // Probe the media type to find the next valid stream.
+
         match reader.GetCurrentMediaType(idx) {
             Ok(mt) => {
                 let is_video = mt_is(&mt, MFMediaType_Video)?;
@@ -136,27 +136,27 @@ unsafe fn cut_highlight_inner(in_path: &str, out_path: &str, start_sec: f64, end
         return Err(format!("no audio/video streams found{}", extra));
     }
 
-    // Sink writer for an MP4 (container inferred from the .mp4 extension).
+
     let mut sink_attrs: Option<IMFAttributes> = None;
     MFCreateAttributes(&mut sink_attrs, 1).map_err(|e| format!("sink attrs: {e:?}"))?;
     if let Some(a) = &sink_attrs {
         a.SetUINT32(&MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, 1).ok();
     }
 
-    let mut stream_map: Vec<(u32, u32)> = Vec::new(); // (source index, sink index)
+    let mut stream_map: Vec<(u32, u32)> = Vec::new();
     let mut ordered: Vec<(u32, bool)> = stream_ids.clone();
     ordered.sort_by_key(|(_, is_video)| !*is_video);
 
-    // Ask the reader for DECODED samples (NV12 / PCM) and let the Sink Writer
-    // insert the H.264 / AAC encoders, which generate the SPS/PPS headers the
-    // MP4 sink needs on Finalize. With MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING
-    // set above, the reader inserts a Video Processor MFT so our requested 720p
-    // NV12 decode is accepted even by codecs that cannot rescale themselves —
-    // that keeps the re-encode to 720p (seconds, not minutes) instead of a
-    // full-res software transcode. Earlier attempts to hand the VOD's own
-    // compressed samples straight through (no re-encode) made the MP4 sink wait
-    // forever for a clean point and hung until the 300s timeout, so that path
-    // is disabled: a fast cap + global serialization (CUT_LOCK) is the fix.
+
+
+
+
+
+
+
+
+
+
     let writer = setup_reencode_streams(&reader, &ordered, &mut stream_map, out_path)?;
 
     let sink_for = |src_idx: u32| -> Option<u32> {
@@ -165,10 +165,10 @@ unsafe fn cut_highlight_inner(in_path: &str, out_path: &str, start_sec: f64, end
 
     writer.BeginWriting().map_err(|e| format!("BeginWriting: {e:?}"))?;
 
-    // OBS's fragmented MP4 demuxer reports MF_E_UNSUPPORTED_TIME_FORMAT for
-    // SetCurrentPosition and can block forever on the next ReadSample after a
-    // failed seek. Decode sequentially instead; this is slower for late
-    // highlights, but it is deterministic and works with the same files.
+
+
+
+
     let mut started = false;
     let mut saw_end = false;
     while !saw_end {
@@ -204,9 +204,9 @@ unsafe fn cut_highlight_inner(in_path: &str, out_path: &str, start_sec: f64, end
                     break;
                 }
                 if let Some(sink_idx) = sink_for(actual_stream) {
-                    // Rebase presentation timestamps onto the window start so
-                    // the clip begins at t=0 instead of carrying the source's
-                    // absolute times (which leaves a blank gap in the file).
+
+
+
                     let t = (ts - start_hns).max(0);
                     s.SetSampleTime(t).map_err(|e| format!("SetSampleTime({sink_idx}): {e:?}"))?;
                     writer
@@ -241,10 +241,10 @@ unsafe fn make_output_type(in_type: &IMFMediaType, is_video: bool, decoded_cappe
 
         let frame_size = in_type.GetUINT64(&MF_MT_FRAME_SIZE).unwrap_or(pack_ratio(1920, 1080));
         let frame_rate = in_type.GetUINT64(&MF_MT_FRAME_RATE).unwrap_or(pack_ratio(30, 1));
-        // The encoder MUST output the exact size the reader actually decoded
-        // (720p when the capped decode was accepted, native otherwise). A frame
-        // size mismatch between the NV12 inputs and the H.264 encoder leaves
-        // the sink never starting — exactly what MF_E_INVALIDMEDIATYPE guards.
+
+
+
+
         let out_size = if decoded_capped {
             capped_frame_size(frame_size, 1280, 720)
         } else {
@@ -281,10 +281,10 @@ fn pack_ratio(num: u32, den: u32) -> u64 {
     ((num as u64) << 32) | (den as u64)
 }
 
-/// The re-encoding path: ask the reader for DECODED samples (NV12 / PCM) and
-/// let the Sink Writer insert the H.264 / AAC encoders, which generate the
-/// SPS/PPS headers Finalize needs. Tries a 720p-capped decode first and falls
-/// back to the native size when the codec refuses to rescale.
+
+
+
+
 unsafe fn setup_reencode_streams(
     reader: &IMFSourceReader,
     ordered: &[(u32, bool)],
@@ -303,13 +303,13 @@ unsafe fn setup_reencode_streams(
         let native = reader
             .GetCurrentMediaType(stidx)
             .map_err(|e| format!("GetCurrentMediaType({stidx}): {e:?}"))?;
-        // Ask the decoder for 720p-capped NV12: much faster to encode and much
-        // smaller to upload. If a codec cannot rescale, fall back to the native
-        // frame size so cuts never break — just lose the speedup for that file.
+
+
+
         let mut decoded = make_decoded_input_type(&native, is_video, true)?;
-        // Source Readers do not always accept a resized NV12 type for a given
-        // codec (MF_E_INVALIDMEDIATYPE). If so, fall back to the native size so
-        // the cut always works; we just lose the 720p speedup for that file.
+
+
+
         let decoded_capped = reader.SetCurrentMediaType(stidx, None, &decoded).is_ok();
         if !decoded_capped {
             decoded = make_decoded_input_type(&native, is_video, false)?;
@@ -320,8 +320,8 @@ unsafe fn setup_reencode_streams(
         let decoded = reader.GetCurrentMediaType(stidx).map_err(|e| format!("GetCurrentMediaType({stidx}): {e:?}"))?;
         let encoded = make_output_type(&decoded, is_video, decoded_capped)?;
 
-        // Sink stream indexes are NOT the same as source indexes: ask the sink
-        // writer to create each stream and use the index it returns.
+
+
         let sink_idx = writer
             .AddStream(&encoded)
             .map_err(|e| format!("AddStream({stidx}): {e:?}"))?;
@@ -333,11 +333,11 @@ unsafe fn setup_reencode_streams(
     Ok(writer)
 }
 
-/// Build the DECODED type (NV12 / PCM) the Source Reader should hand us so the
-/// Sink Writer can chain its H.264 / AAC encoders (which produce the file
-/// headers Finalize requires). `capped` requests 720p video so the pipeline
-/// inserts the scaling Video Processor; when a codec refuses, the caller falls
-/// back to `capped=false` (native size).
+
+
+
+
+
 unsafe fn make_decoded_input_type(native: &IMFMediaType, is_video: bool, capped: bool) -> Result<IMFMediaType, String> {
     let out = MFCreateMediaType().map_err(|e| format!("MFCreateMediaType: {e:?}"))?;
 
@@ -348,9 +348,9 @@ unsafe fn make_decoded_input_type(native: &IMFMediaType, is_video: bool, capped:
             .map_err(|e| format!("in subtype: {e:?}"))?;
         let frame_size = native.GetUINT64(&MF_MT_FRAME_SIZE).unwrap_or(pack_ratio(1920, 1080));
         let frame_rate = native.GetUINT64(&MF_MT_FRAME_RATE).unwrap_or(pack_ratio(30, 1));
-        // Decode at the SAME capped resolution the encoder requests; MF inserts
-        // the Video Processor transform to scale, otherwise the types mismatch
-        // and the sink never starts (hanging before any sample is written).
+
+
+
         let out_size = if capped { capped_frame_size(frame_size, 1280, 720) } else { frame_size };
         out.SetUINT64(&MF_MT_FRAME_SIZE, out_size).map_err(|e| format!("in frame: {e:?}"))?;
         out.SetUINT64(&MF_MT_FRAME_RATE, frame_rate).map_err(|e| format!("in fps: {e:?}"))?;
@@ -376,18 +376,18 @@ unsafe fn make_decoded_input_type(native: &IMFMediaType, is_video: bool, capped:
 }
 
 fn to_wide_url(p: &str) -> Result<Vec<u16>, String> {
-    // PCWSTR requires a null-terminated UTF-16 string; encode_utf16 alone
-    // does NOT append the terminator, which made every MF URL read garbage
-    // (0x80070002 / "file not found") and silently broke clip cutting.
+
+
+
     let mut out: Vec<u16> = p.encode_utf16().collect();
     out.push(0);
     Ok(out)
 }
 
-/// Extract a single frame (at `at_sec` into the video) from a finalized MP4 and
-/// save it as a JPEG thumbnail. Uses the Source Reader with an RGB32 output
-/// type so the H.264 stream is decoded to uncompressed pixels, which we then
-/// encode with the `image` crate.
+
+
+
+
 pub fn extract_thumbnail(in_path: &str, out_path: &str, at_sec: f64) -> Result<(), String> {
     unsafe {
         let hr = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
@@ -416,15 +416,15 @@ unsafe fn extract_thumbnail_inner(in_path: &str, out_path: &str, at_sec: f64) ->
     MFCreateAttributes(&mut attrs, 2).map_err(|e| format!("attrs: {e:?}"))?;
     if let Some(a) = &attrs {
         a.SetUINT32(&MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, 1).ok();
-        // Allow the source reader to insert the video processor so NV12 -> RGB32
-        // conversion works even when the H.264 decoder can't emit RGB32 itself.
+
+
         a.SetUINT32(&MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, 1).ok();
     }
 
     let reader = MFCreateSourceReaderFromURL(PCWSTR(in_url.as_ptr()), attrs.as_ref())
         .map_err(|e| format!("MFCreateSourceReaderFromURL: {e:?}"))?;
 
-    // Find the first video stream.
+
     let mut video_idx: Option<u32> = None;
     for idx in 0..64u32 {
         match reader.GetCurrentMediaType(idx) {
@@ -443,9 +443,9 @@ unsafe fn extract_thumbnail_inner(in_path: &str, out_path: &str, at_sec: f64) ->
         .GetCurrentMediaType(video_idx)
         .map_err(|e| format!("GetCurrentMediaType: {e:?}"))?;
 
-    // Request decoded RGB32 so we can dump pixels. The type MUST be complete
-    // (frame size + frame rate + interlace), otherwise MF rejects it with
-    // MF_E_INVALIDMEDIATYPE (0xC00D36B4) and every thumbnail silently fails.
+
+
+
     let frame_size = native.GetUINT64(&MF_MT_FRAME_SIZE).unwrap_or(pack_ratio(1920, 1080));
     let frame_rate = native.GetUINT64(&MF_MT_FRAME_RATE).unwrap_or(pack_ratio(30, 1));
     let rgb = MFCreateMediaType().map_err(|e| format!("mt: {e:?}"))?;
@@ -463,7 +463,7 @@ unsafe fn extract_thumbnail_inner(in_path: &str, out_path: &str, at_sec: f64) ->
         .SetCurrentMediaType(video_idx, None, &rgb)
         .map_err(|e| format!("SetCurrentMediaType: {e:?}"))?;
 
-    // Actual decoded dimensions + pixel format.
+
     let cur = reader
         .GetCurrentMediaType(video_idx)
         .map_err(|e| format!("GetCurrentMediaType: {e:?}"))?;
@@ -474,8 +474,8 @@ unsafe fn extract_thumbnail_inner(in_path: &str, out_path: &str, at_sec: f64) ->
     let h = (cur_size & 0xFFFF_FFFF) as usize;
 
     let target_hns = (at_sec * 10_000_000.0) as i64;
-    // OBS fragmented MP4 files can block after SetCurrentPosition, so decode
-    // sequentially and stop at the target timestamp.
+
+
     let mut saved = false;
     let mut saw_end = false;
     while !saw_end {
@@ -510,8 +510,8 @@ unsafe fn extract_thumbnail_inner(in_path: &str, out_path: &str, at_sec: f64) ->
     if saved { Ok(()) } else { Err("no frame captured".into()) }
 }
 
-/// Convert an MF RGB32 buffer (BGRA byte order, rows padded to 4-byte stride)
-/// to a JPEG file. Returns true on success.
+
+
 fn save_rgb32_jpeg(bytes: &[u8], w: usize, h: usize, out_path: &str) -> bool {
     if w == 0 || h == 0 || w > 8192 || h > 8192 {
         return false;
@@ -523,9 +523,9 @@ fn save_rgb32_jpeg(bytes: &[u8], w: usize, h: usize, out_path: &str) -> bool {
         for col in 0..w {
             let i = base + col * 4;
             if i + 3 < bytes.len() {
-                rgb.push(bytes[i + 2]); // R
-                rgb.push(bytes[i + 1]); // G
-                rgb.push(bytes[i]); // B
+                rgb.push(bytes[i + 2]);
+                rgb.push(bytes[i + 1]);
+                rgb.push(bytes[i]);
             }
         }
     }

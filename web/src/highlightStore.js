@@ -10,9 +10,9 @@ export function hlAutoEnabled() {
   } catch { return true }
 }
 
-/* Highlight sensitivity options persisted in Settings (Configuración). Each
-   value stays a string until read; normalize here. Missing defaults preserve
-   the original tuned behavior. */
+
+
+
 export function hlSensitivity() {
   try {
     const s = JSON.parse(localStorage.getItem('rh-vod-settings') || '{}')
@@ -36,9 +36,9 @@ export function saveHlStore(store) {
   try { localStorage.setItem(HL_STORE_KEY, JSON.stringify(store)) } catch {}
 }
 
-/* Cut a single highlight into its own mp4 clip (+ thumbnail) and persist it in
-   the store. Used by the game-end pre-cut and the on-demand fallbacks. Returns
-   the updated store entry (with clipPath), or null when no clip could be made. */
+
+
+
 export async function buildHighlightClip(storeEntry, vod, lang) {
   if (!storeEntry || !storeEntry.id) return null
   const st0 = loadHlStore()
@@ -64,10 +64,10 @@ export async function buildHighlightClip(storeEntry, vod, lang) {
   return null
 }
 
-/* Detect a VOD's highlights and pre-cut each one into a standalone mp4 so they
-   are ready the moment the user opens the Highlights tab (no on-demand cuts).
-   Runs in the background; new clips are guarded by hlStore.clipPath. Safe to
-   call right after a recording ends. */
+
+
+
+
 export async function preCutVodHighlights(vod, lang) {
   if (!vod || !vod.videoPath || !isTauri()) return
   let raw = null

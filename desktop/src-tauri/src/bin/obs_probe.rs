@@ -1,17 +1,17 @@
-//! Standalone prototype: validate the OBS/libobs game-capture path that we
-//! want RiftHelper to migrate to (same engine Ascent uses).
-//!
-//! 1. Bootstraps OBS binaries next to this exe (libobs-bootstrapper).
-//! 2. Creates an ObsContext (startup paths default to the exe dir).
-//! 3. Finds the League of Legends window that supports game capture.
-//! 4. Adds a GameCaptureSource (injected graphics-hook + shared texture,
-//!    GPU -> NVENC without CPU readback).
-//! 5. Enables game audio capture (wasapi_process_output_capture).
-//! 6. Records N seconds to an mp4 via a SimpleOutputBuilder with a hardware
-//!    (NVENC/AMF/QSV) encoder + AAC audio.
-//! 7. Stops and verifies the file was produced.
-//!
-//! Usage: obs_probe.exe [seconds] [out.mp4]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 use std::time::Duration;
 
@@ -29,9 +29,9 @@ use libobs_wrapper::{
     utils::{ObsPath, StartupInfo},
 };
 
-/// Locate the LoL in-game window directly (the libobs window-helper skips it:
-/// LoL's window carries WS_EX_TOOLWINDOW / WS_CHILD styles).
-/// Returns (hwnd, title, class, exe).
+
+
+
 fn find_league_window() -> Option<(isize, String, String, String)> {
     use std::ffi::c_void;
     use std::sync::Mutex;
@@ -88,7 +88,7 @@ fn find_league_window() -> Option<(isize, String, String, String)> {
     }
     let (hwnd, title, class) = result.lock().ok()?.take()?;
 
-    // Resolve the executable of the owning PID.
+
     let mut pid: u32 = 0;
     unsafe {
         let _ = GetWindowThreadProcessId(hwnd as HWND, &mut pid);
@@ -119,8 +119,8 @@ fn run_probe(seconds: u64, out_file: &str) -> anyhow::Result<()> {
 
     let mut scene = context.scene("MAIN", Some(0))?;
 
-    // The libobs window-helper skips LoL's window (WS_EX_TOOLWINDOW/WS_CHILD
-    // style), so locate it directly via EnumWindows, like the app itself does.
+
+
     let Some((hwnd, title, class, exe)) = find_league_window() else {
         anyhow::bail!(
             "No League of Legends window found. Start the game and run again. \
@@ -130,14 +130,14 @@ fn run_probe(seconds: u64, out_file: &str) -> anyhow::Result<()> {
     println!(
         "[obs_probe] league window: hwnd={hwnd:#x} title={title:?} class={class:?} exe={exe:?}"
     );
-    // OBS game-capture window id is "title:class:exe".
+
     let win_class = if class.is_empty() { title.clone() } else { class };
     let obs_id = format!("{title}:{win_class}:{exe}");
 
     let game_capture = context
         .source_builder::<GameCaptureSourceBuilder, _>("Game")?
         .set_window_raw(obs_id)
-        .set_capture_audio(true)? // wasapi_process_output_capture, auto-route to mix
+        .set_capture_audio(true)?
         .add_to_scene(&mut scene)?;
     let _ = game_capture;
 
@@ -146,7 +146,7 @@ fn run_probe(seconds: u64, out_file: &str) -> anyhow::Result<()> {
         .simple_output_builder("probe-output", ObsPath::new(out_file))
         .video_bitrate(24000)
         .audio_bitrate(192)
-        // NVENC/AMF/QSV chosen at runtime by the wrapper.
+
         .hardware_encoder(
             libobs_simple::output::simple::HardwareCodec::H264,
             libobs_simple::output::simple::HardwarePreset::Balanced,
@@ -158,7 +158,7 @@ fn run_probe(seconds: u64, out_file: &str) -> anyhow::Result<()> {
     std::thread::sleep(Duration::from_secs(seconds));
     output.stop()?;
 
-    // Keep the context alive long enough for the muxer to finalize.
+
     std::thread::sleep(Duration::from_secs(1));
 
     let meta = std::fs::metadata(out_file)?;
@@ -198,8 +198,8 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
 
-    // Run the OBS recording synchronously on a dedicated thread so OBS's own
-    // threads aren't driven by / blocked on the tokio runtime.
+
+
     let (tx, rx) = std::sync::mpsc::channel();
     let out_owned = out_file.clone();
     std::thread::spawn(move || {

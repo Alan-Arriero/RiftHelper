@@ -217,8 +217,8 @@ export default function AppSettings({ theme, onThemeChange, lang, onLangChange, 
     await setClipDuration(v)
   }
 
-  // Infer a hotkey name from a keydown while "capturing". Prioritizes F-keys
-  // and modifier combos so the backend can register them globally.
+
+
   const captureHotkeyEvent = (e) => {
     if (!capturingHotkey) return
     e.preventDefault()
@@ -284,14 +284,14 @@ export default function AppSettings({ theme, onThemeChange, lang, onLangChange, 
   }
 
   const handleConfirmAutoRecord = async () => {
-    // Persist auto-record first (backend also switches to OBS capture), so it
-    // survives the elevated relaunch that OBS setup may trigger.
+
+
     try { await setAutoRecord(true) } catch {}
     setDownloadState('installing')
     try {
       await setupObsCapture()
-      // setupObsCapture relaunches the app (process exits) when elevating or
-      // installing a fresh libobs dll. If it returns, OBS is already ready.
+
+
       setDownloadState('done')
       setTimeout(() => {
         setConfirmPopup(false)

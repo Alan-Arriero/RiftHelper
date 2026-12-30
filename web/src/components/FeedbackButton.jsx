@@ -8,7 +8,7 @@ export default function FeedbackButton({ lang }) {
   const [open, setOpen] = useState(false)
   const [topic, setTopic] = useState('bug')
   const [message, setMessage] = useState('')
-  const [status, setStatus] = useState('idle') // idle | sending | sent | error
+  const [status, setStatus] = useState('idle')
   const ref = useRef(null)
 
   useEffect(() => {

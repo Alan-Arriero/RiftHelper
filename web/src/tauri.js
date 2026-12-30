@@ -128,7 +128,7 @@ export async function startRecordingTauri() {
   const { invoke } = await import('@tauri-apps/api/core')
   try {
     const raw = await invoke('start_recording')
-    // start_recording now returns JSON with {path, gameTime}
+
     if (typeof raw === 'string') {
       try {
         const parsed = JSON.parse(raw)
@@ -416,9 +416,9 @@ export async function createManualClip(videoPath, startSec, endSec, name) {
   }
 }
 
-/* Rename a free-standing clip/highlight file (video + optional thumbnail) on
-   disk. Returns the new absolute video path, or { error: <detail> } when the
-   rename could not be completed. */
+
+
+
 export async function renameClipFile(videoPath, thumbPath, newName) {
   if (!isTauri() || !videoPath) return { error: 'Not in desktop app' }
   const { invoke } = await import('@tauri-apps/api/core')
@@ -429,9 +429,9 @@ export async function renameClipFile(videoPath, thumbPath, newName) {
   }
 }
 
-/* Upload a local clip/highlight video (and optional thumbnail) to the public
-   share server. Returns { shareUrl, videoUrl, thumbUrl } on success, or
-   { error: <detail> } when the upload could not be completed. */
+
+
+
 export async function shareClip(videoPath, thumbPath, name, kind) {
   if (!isTauri()) return { error: 'Not in desktop app' }
   if (!videoPath) return { error: 'Missing video file' }
@@ -443,8 +443,8 @@ export async function shareClip(videoPath, thumbPath, name, kind) {
   }
 }
 
-/* Return the tail of the share/cut diagnostic log (newest lines first) written
-   by the desktop backend, so failures can be diagnosed right from the popup. */
+
+
 export async function readShareLog() {
   if (!isTauri()) return ''
   const { invoke } = await import('@tauri-apps/api/core')

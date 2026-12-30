@@ -1,16 +1,16 @@
-/* Automatic play highlights derived from a recorded match's local LCD events
-   (the same `.events.json` used for the Rift timeline). Pure, frame-agnostic
-   detection: we scan kill events where the local player was involved, group
-   them into temporal "engagements", and classify the meaningful ones into a
-   small set of highlight archetypes. Detection is tunable via "highlight
-   sensitivity" settings (max per VOD, minimum kills involved, whether plays
-   where the player died count, and the cut lead/tail window). */
 
-/* Seconds of slack when grouping kill/assist/death events into one
-   "engagement": events closer than this are considered part of the same play. */
+
+
+
+
+
+
+
+
+
 const ENGAGEMENT_GAP_SEC = 22
 
-/* Default cut window around a play (seconds), used when settings don't exist. */
+
 const LEAD_SEC = 10
 const TAIL_SEC = 5
 
@@ -26,7 +26,7 @@ function isPlayer(name, me) {
   return !!name && !!me && String(name).toLowerCase() === String(me).toLowerCase()
 }
 
-/* Build a list of player-involved combat events in chronological order. */
+
 function collectCombat(events, me) {
   if (!Array.isArray(events)) return []
   const out = []
@@ -44,7 +44,7 @@ function collectCombat(events, me) {
         killerP,
         victimP,
         assistP,
-        /* solo kill: the player got the kill with NO allies assisting */
+
         soloKill: killerP && !((ev.assisters || []).length > 0),
         champ: ev.killer?.name || '',
       })
@@ -54,7 +54,7 @@ function collectCombat(events, me) {
   return out
 }
 
-/* Group combat events into engagements using the time gap. */
+
 function groupEngagements(combat) {
   const groups = []
   let cur = null
@@ -70,7 +70,7 @@ function groupEngagements(combat) {
   return groups
 }
 
-/* Score a classified engagement; higher is a better highlight. */
+
 function score(hl) {
   let s = hl.kills * 10 + hl.assists * 3
   if (hl.solo) s += 8
@@ -79,8 +79,8 @@ function score(hl) {
   return s
 }
 
-/* Translate an engagement into a highlight object, or null if it does not
-   meet the play rules. */
+
+
 function classifyGroup(events) {
   let kills = 0
   let assists = 0
@@ -97,13 +97,13 @@ function classifyGroup(events) {
   const died = deaths > 0
 
   let kind = null
-  if (!died && kills >= 2 && solo) kind = 'solo'            // 1v2+ kills, no assists, survives
-  else if (!died && kills >= 2) kind = 'multi'              // multikill, no death
-  else if (!died && assists >= 3 && kills >= 1) kind = 'assist-carry' // assist-heavy, no death
-  else if (died && kills >= 2) kind = 'multi-die'           // multikill then died
-  else if (died && kills >= 1 && assists >= 2) kind = 'trade-die' // involvement, then died
-  else if (!died && kills >= 1 && assists >= 1) kind = 'assist' // assisted kill, survives
-  else if (!died && kills >= 1) kind = 'solo'               // single solo kill, survives
+  if (!died && kills >= 2 && solo) kind = 'solo'
+  else if (!died && kills >= 2) kind = 'multi'
+  else if (!died && assists >= 3 && kills >= 1) kind = 'assist-carry'
+  else if (died && kills >= 2) kind = 'multi-die'
+  else if (died && kills >= 1 && assists >= 2) kind = 'trade-die'
+  else if (!died && kills >= 1 && assists >= 1) kind = 'assist'
+  else if (!died && kills >= 1) kind = 'solo'
   if (!kind) return null
 
   return {
@@ -115,21 +115,21 @@ function classifyGroup(events) {
     solo,
     firstSec,
     lastSec,
-    score: 0, // filled by caller
+    score: 0,
   }
 }
 
-/* Compute the up-to-`max` best highlights from a VOD's local events.
-   `me` is the local player's summoner name (case-insensitive).
-   `gameTimeOffset` and `vodDurationSec` are used to map in-game seconds to
-   video timestamps (the video starts at gameTimeOffset).
-   Sensitivity options (from Settings, defaults preserve the original tuned
-   behavior):
-   - max:        maximum number of highlights per VOD (default 3)
-   - minKills:   minimum player kills involved for a play to count (default 1)
-   - includeDied: include plays where the player died (default true)
-   - leadSec:    seconds of video cut in before the play starts (default 10)
-   - tailSec:    seconds of video cut out after the play ends (default 5) */
+
+
+
+
+
+
+
+
+
+
+
 export function computeHighlights(events, {
   me,
   gameTimeOffset = 0,
@@ -156,17 +156,17 @@ export function computeHighlights(events, {
   const offs = Number(gameTimeOffset) || 0
   return picked.map((hl) => ({
     ...hl,
-    /* In-game seconds the play spans */
+
     startSec: hl.firstSec,
     endSec: hl.lastSec,
-    /* Video player timestamps (video starts at gameTimeOffset) */
+
     startVideoSec: Math.max(0, hl.firstSec - leadSec - offs),
     endVideoSec: Math.max(0, hl.lastSec + tailSec - offs),
   }))
 }
 
-/* Per-language nouns used to build a highlight's display name, e.g.
-   "2 kills con Smolder", "3 asistencias 1 kill con Leona". */
+
+
 const HL_WORDS = {
   en: { killsFew: 'kills', killsOne: 'kill', assistFew: 'assists', assistOne: 'assist', dying: 'dying', with: 'with', solo: 'solo', doubleKill: 'Double kill', tripleKill: 'Triple kill', quadraKill: 'Quadra kill', pentaKill: 'Penta kill' },
   es: { killsFew: 'kills', killsOne: 'kill', assistFew: 'asistencias', assistOne: 'asistencia', dying: 'muriendo', with: 'con', solo: 'solo', doubleKill: 'Doble kill', tripleKill: 'Triple kill', quadraKill: 'Quadra kill', pentaKill: 'Penta kill' },
@@ -177,8 +177,8 @@ const HL_WORDS = {
 
 const noun = (lang, n, few, one) => (n === 1 ? one : few)
 
-/* "Double kill / Triple kill / Quadra kill / Penta kill" name for an
-   engagement, or null for a single kill (kept as "N kill(s)"). */
+
+
 function multikillName(w, kills) {
   if (kills <= 1) return null
   if (kills === 2) return w.doubleKill
@@ -211,7 +211,7 @@ export function highlightLabel(lang, hl, champion) {
   return `${body}${dies}`
 }
 
-/* Stable id for a highlight within a VOD (used to persist favorites/hidden). */
+
 export function highlightId(vodId, hl) {
   return `${vodId}::${hl.firstSec}`
 }

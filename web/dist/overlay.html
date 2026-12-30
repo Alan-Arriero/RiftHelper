@@ -46,7 +46,7 @@
     to   { opacity: 0; transform: translateX(calc(100% + 48px)); }
   }
 
-  /* shine sweep */
+
   .card::after {
     content: '';
     position: absolute;
@@ -65,7 +65,7 @@
     100% { left: 160%; }
   }
 
-  /* top progress line: depletes over the 5s the card stays on screen */
+
   .progress {
     position: absolute;
     top: 0; left: 0;
@@ -151,7 +151,7 @@
     background: rgba(0, 229, 255, 0.55);
   }
 
-  /* live equalizer */
+
   .eq {
     display: flex;
     align-items: flex-end;
@@ -195,11 +195,11 @@
   <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 </div>
 <script>
-  // Re-triggerable animations (the overlay webview persists between recordings).
+
   window.__rhEnter = function () {
     const c = document.getElementById('card');
     c.classList.remove('enter', 'exit');
-    void c.offsetWidth;            /* force reflow so the animation restarts */
+    void c.offsetWidth;
     c.classList.add('enter');
   };
   window.__rhExit = function () {

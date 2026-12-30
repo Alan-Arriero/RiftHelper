@@ -35,15 +35,15 @@ MAX_SHARE_THUMB_BYTES = int(os.getenv("MAX_SHARE_THUMB_BYTES", str(10 * 1024 * 1
 FEEDBACK_DIR = Path(os.getenv("FEEDBACK_DIR", str(BASE_DIR / "feedback")))
 FEEDBACK_FILE = FEEDBACK_DIR / "feedback.json"
 MAX_FEEDBACK_BYTES = int(os.getenv("MAX_FEEDBACK_BYTES", str(8 * 1024 * 1024)))
-# Dev-only view token to keep user-submitted feedback private on the public site.
+
 FEEDBACK_VIEW_TOKEN = os.getenv("FEEDBACK_VIEW_TOKEN", "").strip()
-# GitHub token (scope: gist) + secret gist id used to persist feedback so it
-# survives Render free-tier redeploys (ephemeral disk). If empty, feedback is
-# only stored on the local disk.
+
+
+
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "").strip()
 FEEDBACK_GIST_ID = os.getenv("FEEDBACK_GIST_ID", "").strip()
 
-# Discord OAuth for the public LFG section.
+
 DISCORD_CLIENT_ID = os.getenv("DISCORD_CLIENT_ID", "").strip()
 DISCORD_CLIENT_SECRET = os.getenv("DISCORD_CLIENT_SECRET", "").strip()
 DISCORD_REDIRECT_URI = os.getenv(

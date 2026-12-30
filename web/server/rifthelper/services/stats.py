@@ -77,7 +77,7 @@ def match_accolades(match: dict, timeline: dict) -> dict[int, list[dict]]:
             ),
         }
 
-    # Each definition creates one positive or negative accolade for the relevant extreme.
+
     awards: dict[int, list[dict]] = {pid: [] for pid in values}
     rules = [
         ("kda_beast", "kda", "max", "positive"),

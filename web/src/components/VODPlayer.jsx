@@ -5,7 +5,7 @@ import { isTauri, readVodEvents, verifyVod, deleteVodFiles, createManualClip, lo
 import { fetchMatchEvents } from '../api.js'
 import { retryPendingMatches, loadVodsRaw, saveVodsRaw } from '../match-resolver.js'
 
-/* ── Event icons (neon line style) ─────────────────────────── */
+
 
 const IconSword = () => (
   <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -83,11 +83,11 @@ function fmt(sec) {
   return `${m}:${s.toString().padStart(2, '0')}`
 }
 
-/* ── Neon match timeline ───────────────────────────────────── */
+
 
 function NeonTimeline({ matchId, puuid, lang, duration, current, onSeek, localData, gameTimeOffset, clipEditorOpen, clipStart, clipEnd, clipSelDuration, clipName, clipSaving, clipReady, onClipStart, onClipEnd, onClipDuration, onClipName, onClipPreview, onClipSave, onClipClose }) {
-  /* v2 prefix: older caches were fetched without a puuid, so every event had
-     is_player=false and personal kill/death markers never rendered */
+
+
   const CACHE_PREFIX = 'rh-vtl2-'
   const trackRef = useRef(null)
   const [data, setData] = useState(null)
@@ -97,8 +97,8 @@ function NeonTimeline({ matchId, puuid, lang, duration, current, onSeek, localDa
   const [clipDrag, setClipDrag] = useState(null)
 
   useEffect(() => {
-    /* Locally captured LCD events (instant timeline): use them as-is and
-       skip the backend entirely. */
+
+
     if (localData) {
       setData(localData)
       setStatus('ok')
@@ -110,8 +110,8 @@ function NeonTimeline({ matchId, puuid, lang, duration, current, onSeek, localDa
       const cached = sessionStorage.getItem(CACHE_PREFIX + matchId)
       if (cached) {
         const parsed = JSON.parse(cached)
-        /* only trust the cache when it was fetched for the same puuid —
-           otherwise personal markers would be missing forever */
+
+
         if (parsed && parsed.puuid === (puuid || '')) {
           setData(parsed.data)
           setStatus('ok')
@@ -133,10 +133,10 @@ function NeonTimeline({ matchId, puuid, lang, duration, current, onSeek, localDa
 
   const tlDuration = Math.max(1, duration || (data ? (data.duration_min || 0) * 60 : 0))
 
-  /* The track domain is VIDEO time, but event seconds are GAME-clock time.
-     Recordings skip the loading screen via gameTimeOffset, so events need
-     that offset subtracted before scaling. The victory/defeat screen still
-     makes videos run longer than the match, so we scale by duration ratio. */
+
+
+
+
   const gameDur = data ? Math.max(0, (data.duration_min || 0) * 60) : 0
   const scale = useMemo(() => {
     if (!duration || gameDur < 300 || duration < 300) return 1
@@ -146,16 +146,16 @@ function NeonTimeline({ matchId, puuid, lang, duration, current, onSeek, localDa
 
   const events = useMemo(() => {
     if (!data || !data.events) return []
-    // gameTimeOffset: gameTime at recording start (loading screen skip).
-    // Events use game-clock seconds; video starts at 0s. Subtract offset so
-    // events align with the correct video timestamp.
+
+
+
     const offset = gameTimeOffset || 0
 
     const out = []
     for (const ev of data.events) {
       const sec = parseTimeToSec(ev)
       if (sec == null) continue
-      const adjSec = Math.max(0, sec - offset) // adjust for loading screen
+      const adjSec = Math.max(0, sec - offset)
       let kind = null
       if (ev.type === 'kill') {
         if (ev.killer?.is_player) kind = 'kill-me'
@@ -167,12 +167,12 @@ function NeonTimeline({ matchId, puuid, lang, duration, current, onSeek, localDa
         kind = 'baron'
       }
       if (!kind) continue
-      if (adjSec < 0) continue // skip events before recording started (loading screen)
+      if (adjSec < 0) continue
       const vsec = adjSec * scale
       out.push({ kind, sec: adjSec, vsec, time: ev.time, team: ev.team === 200 ? 200 : 100, ally: ev.team === 100, position: ev.position || null, source: ev })
     }
 
-    // Team alignment relative to MY team
+
     const myTeam = (data.players || []).find(p => p.is_player)?.team ?? null
     if (myTeam != null) {
       for (const o of out) o.ally = o.team === myTeam
@@ -180,10 +180,10 @@ function NeonTimeline({ matchId, puuid, lang, duration, current, onSeek, localDa
 
     out.sort((a, b) => a.sec - b.sec)
 
-    // Filter by active event kinds
+
     const visible = out.filter(o => filteredKinds.has(o.kind))
 
-    // Cluster: merge same-kind events within 10s into a single marker
+
     const clustered = []
     for (const o of visible) {
       const last = clustered.length > 0 ? clustered[clustered.length - 1] : null
@@ -195,7 +195,7 @@ function NeonTimeline({ matchId, puuid, lang, duration, current, onSeek, localDa
       }
     }
 
-    // Collision-free lanes: stack overlapping markers
+
     const minGap = Math.max(8, tlDuration * 0.022)
     const laneEnds = [-Infinity]
     for (const o of clustered) {
@@ -234,8 +234,8 @@ function NeonTimeline({ matchId, puuid, lang, duration, current, onSeek, localDa
     if (!el || !tlDuration) return null
     const rect = el.getBoundingClientRect()
     const p = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width))
-    // time bubble only when hovering close to the rail (small hitbox),
-    // while the whole track stays clickable for seeking
+
+
     const nearRail = clientY == null ||
       Math.abs(clientY - rect.top - rect.height / 2) <= rect.height * 0.22
     return { sec: p * tlDuration, x: clientX - rect.left, nearRail }
@@ -246,7 +246,7 @@ function NeonTimeline({ matchId, puuid, lang, duration, current, onSeek, localDa
     return c ? c.sec : null
   }, [secAtClientX])
 
-  /* Draggable clip handles on the timeline track */
+
   useEffect(() => {
     if (!clipDrag || !clipEditorOpen) return
     const onMove = (e) => {
@@ -384,27 +384,27 @@ function NeonTimeline({ matchId, puuid, lang, duration, current, onSeek, localDa
           else onSeek(c.sec)
         }}
       >
-        {/* hover cursor tooltip (only near the rail) */}
+        { }
         {cursor && cursor.nearRail && (
           <div className="vtl-cursor-tip" style={{ left: `${cursor.x}px` }}>
             {fmt(cursor.sec)}
           </div>
         )}
 
-        {/* progress */}
+        { }
         <div className="vtl-progress" style={{ width: `${progressPct}%` }} />
 
-        {/* ticks */}
+        { }
         {ticks.map((sec, i) => (
           <span key={sec} className={`vtl-tick ${i % 2 === 0 ? 'major' : 'minor'}`} style={{ left: `${pct(sec)}%` }}>
             {i % 2 === 0 && <label>{Math.round(sec / 60)}:00</label>}
           </span>
         ))}
 
-        {/* playhead */}
+        { }
         <span className="vtl-playhead" style={{ left: `${progressPct}%` }} />
 
-        {/* clip range + draggable handles (clip editor on the timeline) */}
+        { }
         {clipEditorOpen && clipStart != null && clipEnd != null && (
           <>
             <div
@@ -432,7 +432,7 @@ function NeonTimeline({ matchId, puuid, lang, duration, current, onSeek, localDa
           </>
         )}
 
-        {/* events */}
+        { }
         {status === 'ok' && events.map((ev, i) => {
           const meta = KIND_META[ev.kind]
           const Icon = meta.icon
@@ -467,7 +467,7 @@ function NeonTimeline({ matchId, puuid, lang, duration, current, onSeek, localDa
   )
 }
 
-/* ── Teams panel ───────────────────────────────────────────── */
+
 
 function PlayerTeamPanel({ team, teamLabel, isWinner, lang }) {
   return (
@@ -498,11 +498,11 @@ function PlayerTeamPanel({ team, teamLabel, isWinner, lang }) {
   )
 }
 
-/* ── Player ────────────────────────────────────────────────── */
+
 
 export default function VODPlayer({ vod, lang, onBack, puuid, summoner, showTeamsProp, highlight }) {
-  /* personal events need the puuid the backend used to flag is_player;
-     fall back to the puuid stored in the VOD when no profile is loaded */
+
+
   const evPuuid = puuid || vod.puuid || ''
   const videoRef = useRef(null)
   const canvasRef = useRef(null)
@@ -551,14 +551,14 @@ export default function VODPlayer({ vod, lang, onBack, puuid, summoner, showTeam
     window.dispatchEvent(new Event('rh-vods-changed'))
   }, [vod.id])
 
-  /* Matches recorded before Riot finished indexing stay "pending": the
-     timeline/teams unlock as soon as the resolver patches the VOD. */
+
+
   const [vodPatch, setVodPatch] = useState(null)
   const mv = useMemo(() => ({ ...vod, ...(vodPatch || {}) }), [vod, vodPatch])
   const pending = !!mv.pendingMatch
 
-  /* Locally captured timeline events (Live Client Data API): available
-     immediately after a recording ends, no Riot indexing required. */
+
+
   const [localEvents, setLocalEvents] = useState(null)
   useEffect(() => {
     let dead = false
@@ -571,9 +571,9 @@ export default function VODPlayer({ vod, lang, onBack, puuid, summoner, showTeam
           const parsed = JSON.parse(raw)
           if (parsed && Array.isArray(parsed.events) && parsed.events.length) {
             setLocalEvents(parsed)
-            /* Unindexed games (practice/custom) never get a Riot duration:
-               use the exact game length captured by the LCD API instead of
-               the wall-clock recording time. */
+
+
+
             const gdur = Number(parsed.duration_min || 0)
             const cur = loadVodsRaw()
             const idx = cur.findIndex(x => x.id === vod.id)
@@ -593,9 +593,9 @@ export default function VODPlayer({ vod, lang, onBack, puuid, summoner, showTeam
     let alive = true
     let timer = null
     const startedAt = mv.pendingAt || Date.now()
-    /* Riot indexes match details fast most of the time: poll hard (5s)
-       during the first minute after the game ended, 13s for the next
-       couple of minutes, then back off to 45s to save API calls. */
+
+
+
     const nextDelay = () => {
       const age = Date.now() - startedAt
       if (age < 60 * 1000) return 5000
@@ -625,8 +625,8 @@ export default function VODPlayer({ vod, lang, onBack, puuid, summoner, showTeam
   const liveRef = useRef({})
   liveRef.current = { playing, currentTime }
 
-  /* Deck always visible when a VOD is loaded; cursor hides during playback
-     after 5s of mouse inactivity (YouTube-style) */
+
+
   const [uiActive, setUiActive] = useState(true)
   const uiTimerRef = useRef(null)
   const bumpUi = useCallback(() => {
@@ -684,7 +684,7 @@ export default function VODPlayer({ vod, lang, onBack, puuid, summoner, showTeam
     if (showTeamsProp === false) setShowTeams(false)
   }, [showTeamsProp])
 
-  /* Sync volume / mute to the video element */
+
   useEffect(() => {
     const vid = videoRef.current
     if (!vid) return
@@ -692,7 +692,7 @@ export default function VODPlayer({ vod, lang, onBack, puuid, summoner, showTeam
     vid.muted = muted
   }, [volume, muted, videoUrl])
 
-  /* Video element events */
+
   const didInitialSeekRef = useRef(false)
   useEffect(() => {
     didInitialSeekRef.current = false
@@ -702,10 +702,10 @@ export default function VODPlayer({ vod, lang, onBack, puuid, summoner, showTeam
     const onLoaded = () => {
       const dur = vid.duration || vod.duration || 0
       setDuration(dur)
-      /* The recording starts after wait_for_game_start + a resync, so
-         gameTimeOffset already reflects the actual first-frame game time.
-         No auto-seek needed — video time 0 already corresponds to the
-         correct game time.  Just reset to start on video change. */
+
+
+
+
       if (!didInitialSeekRef.current && dur > 0) {
         didInitialSeekRef.current = true
         if (highlight && Number.isFinite(highlight.startVideoSec)) {
@@ -728,10 +728,10 @@ export default function VODPlayer({ vod, lang, onBack, puuid, summoner, showTeam
     }
   }, [videoUrl, highlight])
 
-  /* Highlight playback is clamped to [startVideoSec, endVideoSec]: when the
-     highlight has no standalone clip yet it opens the full VOD for instant
-     playback, but it must NOT play past the highlight moment. Pause exactly at
-     endVideoSec instead of letting the whole VOD run. */
+
+
+
+
   useEffect(() => {
     if (!highlight) return
     const start = highlight.startVideoSec
@@ -756,9 +756,9 @@ export default function VODPlayer({ vod, lang, onBack, puuid, summoner, showTeam
     return () => vid.removeEventListener('timeupdate', onTime)
   }, [videoUrl, highlight])
 
-  /* Canvas MPO bypass: draw video frames onto a <canvas> element which is
-     never promoted to a hardware overlay plane.  The <video> is hidden
-     off-screen but still drives playback, seeking, and volume. */
+
+
+
   useEffect(() => {
     const vid = videoRef.current
     const cvs = canvasRef.current
@@ -779,7 +779,7 @@ export default function VODPlayer({ vod, lang, onBack, puuid, summoner, showTeam
     return () => cancelAnimationFrame(raf)
   }, [videoUrl])
 
-  /* Auto-hide cursor over video while playing */
+
   const containerRef = useRef(null)
   useEffect(() => {
     if (containerRef.current) {
@@ -788,8 +788,8 @@ export default function VODPlayer({ vod, lang, onBack, puuid, summoner, showTeam
   }, [playing, uiActive])
 
   const hasVideo = hasVideoLive
-  /* Always show the deck when a video is loaded.  During playback, auto-hide
-     after 5s of mouse inactivity (YouTube-style).  When paused, always visible. */
+
+
   const showDeck = hasVideo && (!playing || uiActive)
 
   const togglePlay = useCallback(() => {
@@ -804,7 +804,7 @@ export default function VODPlayer({ vod, lang, onBack, puuid, summoner, showTeam
     } else { vid.pause(); setPlaying(false) }
   }, [clipEditorOpen, clipStart])
 
-  /* Keyboard shortcuts: Space = play/pause, ←/→ = ±10s */
+
   const seek = useCallback((time) => {
     const vid = videoRef.current
     if (!vid || !Number.isFinite(time)) return
@@ -813,7 +813,7 @@ export default function VODPlayer({ vod, lang, onBack, puuid, summoner, showTeam
     setCurrent(vid.currentTime)
   }, [])
 
-  /* Keyboard shortcuts: Space = play/pause, ←/→ = ±10s */
+
   useEffect(() => {
     const onKey = (e) => {
       if (!videoUrlRef.current) return
@@ -840,7 +840,7 @@ export default function VODPlayer({ vod, lang, onBack, puuid, summoner, showTeam
     setShowSpeed(false)
   }
 
-  /* Clip editor — lives on the match timeline bar */
+
   useEffect(() => {
     getClipDuration().then((d) => {
       if (d > 0) setClipSelDuration(d)
@@ -880,7 +880,7 @@ export default function VODPlayer({ vod, lang, onBack, puuid, summoner, showTeam
     seek(seekBarTimeFromEvent(e))
   }, [clipEditorOpen, seek, seekBarTimeFromEvent])
 
-  /* Preview the clip region: seek to start when handles change */
+
   const previewClipRegion = useCallback(() => {
     if (clipStart === null) return
     seek(clipStart)
@@ -931,9 +931,9 @@ export default function VODPlayer({ vod, lang, onBack, puuid, summoner, showTeam
     setClipSaving(false)
   }
 
-  /* While the clip editor is open (and not on the final-confirm modal), clamp
-     playback to the selected region: it starts at clipStart and pauses exactly
-     at clipEnd, so the user always watches precisely the part they trimmed. */
+
+
+
   useEffect(() => {
     if (!clipEditorOpen || confirmPreview || clipStart == null || clipEnd == null) return
     const vid = videoRef.current
@@ -950,8 +950,8 @@ export default function VODPlayer({ vod, lang, onBack, puuid, summoner, showTeam
     return () => vid.removeEventListener('timeupdate', onTime)
   }, [clipEditorOpen, confirmPreview, clipStart, clipEnd])
 
-  /* Final-confirm preview: loop [clipStart → clipEnd] while the modal is up so
-     the user can review the actual clip before the cut happens. */
+
+
   useEffect(() => {
     if (!confirmPreview || clipStart == null) return
     const vid = videoRef.current
@@ -1105,8 +1105,8 @@ export default function VODPlayer({ vod, lang, onBack, puuid, summoner, showTeam
                 setVideoError(false)
               }} />
               <canvas ref={canvasRef} className="vod-video" />
-              {/* Hover capture layer — guarantees mouse events reach JS
-                  even when canvas pointer-events:none doesn't forward them */}
+              {
+}
               <div className="vod-hover-layer"
                 onMouseEnter={() => bumpUi()}
                 onMouseMove={() => { if (playing) bumpUi() }}
@@ -1235,7 +1235,7 @@ export default function VODPlayer({ vod, lang, onBack, puuid, summoner, showTeam
                   </button>
                 </div>
 
-                {/* Progress / seek bar */}
+                { }
                 <div className="vod-seek-bar-wrap">
                   <div
                     ref={seekBarRef}

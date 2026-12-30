@@ -93,8 +93,8 @@ function loadHlHidden() {
   try { return new Set(JSON.parse(localStorage.getItem(HL_HIDDEN_KEY) || '[]')) } catch { return new Set() }
 }
 
-/* Persisted highlight cards. Highlights are snapshotted into this store so they
-   survive even after their source VOD is deleted. Keyed by `vodId::firstSec`. */
+
+
 function loadHlStore() {
   try { return JSON.parse(localStorage.getItem(HL_STORE_KEY) || '{}') } catch { return {} }
 }
@@ -103,8 +103,8 @@ function saveHlStore(store) {
   try { localStorage.setItem(HL_STORE_KEY, JSON.stringify(store)) } catch {}
 }
 
-/* Convert the persisted highlight store into renderable cards. A card survives
-   VOD deletion; if the source VOD no longer exists we render it without video. */
+
+
 function buildHlCards(store, vods, hlHidden, lang) {
   const vodMap = new Map(vods.map(v => [v.id, v]))
   return Object.keys(store)
@@ -169,8 +169,8 @@ function relTime(lang, ts) {
   return t(lang, 'relDayAgo').replace('{n}', Math.floor(d))
 }
 
-/* Thumbnail extracted from the recording a few seconds in (generated
-   natively while the video is being written); falls back to placeholder. */
+
+
 function VodThumb({ vod }) {
   const [src, setSrc] = useState(null)
   useEffect(() => {
@@ -180,7 +180,7 @@ function VodThumb({ vod }) {
     vodThumbUrl(vod.videoPath)
       .then((u) => { if (!dead && u) setSrc(u) })
       .catch(() => {})
-    /* Retry shortly after: the thumb may still be being extracted */
+
     const retry = setTimeout(() => {
       vodThumbUrl(vod.videoPath)
         .then((u) => { if (!dead && u) setSrc(u) })
@@ -230,9 +230,9 @@ export default function RiftTimeline({ lang, onOpenVod, profile, subTab, onSubTa
     }
   })
   const autoCutRunning = useRef(false)
-  /* Highlights currently being cut (worker + the on-open fallback). Prevents
-     two concurrent Media Foundation transcodes of the SAME highlight, which
-     double the decode work and made cards sit on "cargando" for minutes. */
+
+
+
   const inflightCuts = useRef(new Set())
   const [renameModal, setRenameModal] = useState(null)
   const [renameVal, setRenameVal] = useState('')
@@ -259,7 +259,7 @@ export default function RiftTimeline({ lang, onOpenVod, profile, subTab, onSubTa
     return () => clearInterval(interval)
   }, [])
 
-  /* Rust config is the source of truth for the recording audio mode */
+
   useEffect(() => {
     if (!isTauri()) return
     getAudioMode().then((mode) => {
@@ -317,9 +317,9 @@ export default function RiftTimeline({ lang, onOpenVod, profile, subTab, onSubTa
     saveVods(filtered)
     window.dispatchEvent(new Event('rh-vods-changed'))
     deleteRecordingBlob(id).catch(() => {})
-    /* Highlights that already have their own clip file (or a shared link) keep
-       working after the VOD is gone. Entries that were never cut have no source
-       anymore, so drop them instead of leaving dead cards behind. */
+
+
+
     const st = loadHlStore()
     let pruned = false
     for (const key of Object.keys(st)) {
@@ -422,8 +422,8 @@ export default function RiftTimeline({ lang, onOpenVod, profile, subTab, onSubTa
     }
   }, [renameModal, vods, hlHidden, lang])
 
-  /* Automatic highlights: load each recorded match's local LCD events, detect
-     plays, and build cards (chronologically + favorites first). */
+
+
   useEffect(() => {
     if (subTab !== 'highlights') return
     if (!settings.autoHighlights) {
@@ -431,8 +431,8 @@ export default function RiftTimeline({ lang, onOpenVod, profile, subTab, onSubTa
       return
     }
     let dead = false
-    /* Render instantly from whatever is already in the store so the list never
-       sits on an empty/spinner state while the scan refreshes it. */
+
+
     try { setHighlights(buildHlCards(loadHlStore(), vods, hlHidden, lang)) } catch {}
     const candidates = [...vods]
       .filter(v => v.hasVideo && v.videoPath && isTauri())
@@ -488,14 +488,14 @@ export default function RiftTimeline({ lang, onOpenVod, profile, subTab, onSubTa
     return () => { dead = true }
   }, [subTab, vods, hlHidden, lang, settings, hlBump])
 
-  /* Auto-cut each detected highlight into its own mp4 clip so highlights behave
-     like manual clips: they have a standalone file and keep being playable even
-     after the source VOD is deleted. Runs once per highlight (guarded by
-     hlStore.clipPath), in the background to avoid blocking the UI. Only the
-     most recent few are cut per visit (source VODs are huge; cutting every
-     detected highlight of 60 VODs at once is what made the app/PC feel slow),
-     and cuts are spaced out + serialized so Media Foundation never pegs the CPU
-     with several concurrent decodes. */
+
+
+
+
+
+
+
+
   useEffect(() => {
     if (subTab !== 'highlights') return
     if (!settings.autoHighlights) return
@@ -593,10 +593,10 @@ export default function RiftTimeline({ lang, onOpenVod, profile, subTab, onSubTa
     })
   }, [hlFav])
 
-  /* Build (once) the trimmed clip for a highlight. The cut starts 10s before
-     the first event and ends 3s after the last one (already baked into the
-     highlight's startVideoSec/endVideoSec); the resulting file + thumbnail are
-     cached in the highlight store so reopening is instant. */
+
+
+
+
   const ensureHighlightClip = useCallback(async (h) => {
     const id = h && h.id
     if (!id) return null
@@ -644,18 +644,18 @@ export default function RiftTimeline({ lang, onOpenVod, profile, subTab, onSubTa
       label: highlightLabel(lang, hl, (vod.champion) || ''),
     })
     const vod = h.vod
-    /* If the standalone clip already exists, play it directly. */
+
     const cached = loadHlStore()[h.id]
     if (cached && cached.clipPath) {
       const mv = { ...h.vod, videoPath: cached.clipPath, hasVideo: true }
       doOpen(mv, hlWithLabel(mv, h.hl))
       return
     }
-    /* No clip yet: open the full VOD right away at the highlight's time so
-       playback is instant (VODPlayer seeks to startVideoSec), and pre-cut the
-       clip in the background so the next open is instant. Never block playback
-       on a Media Foundation transcode � that was the "slow to open" and the
-       reason the app/PC felt sluggish. */
+
+
+
+
+
     if (vod && vod.videoPath) {
       doOpen(h.vod, h.hl)
       ensureHighlightClip(h).catch(() => {})
@@ -664,8 +664,8 @@ export default function RiftTimeline({ lang, onOpenVod, profile, subTab, onSubTa
     }
   }, [onOpenHighlight, onOpenVod, ensureHighlightClip, lang])
 
-  /* Copy the highlight's clip (building it first if needed) to the Windows
-     Downloads folder and reveal it in Explorer for renaming/keeping. */
+
+
   const downloadHighlight = useCallback(async (h) => {
     const entry = loadHlStore()[h.id]
     let p = entry && entry.clipPath
@@ -676,22 +676,22 @@ export default function RiftTimeline({ lang, onOpenVod, profile, subTab, onSubTa
     if (p) downloadToDownloads(p)
   }, [ensureHighlightClip])
 
-  /* Share a clip or highlight: generate the highlight's clip if needed, upload
-     the mp4 (+ thumbnail) to the public server and surface the link. Already
-     shared items reuse their stored link without re-uploading. The popup opens
-     instantly with an "uploading" state so the user sees feedback instead of
-     an unresponsive UI while the cut/upload runs. */
+
+
+
+
+
   const doShare = useCallback(async ({ id, kind }) => {
     if (sharingId) return
     setSharingId(id)
-    // Open the modal right away with a placeholder so the UI feels instant.
+
     setShareModal({ kind, id, name: '', uploading: true, error: false })
-    // Wake the backend in parallel, so the upload that follows is fast
-    // (free-tier Render sleeps after ~15 min of inactivity).
+
+
     warmShareServer()
-    // Every failure lands the modal on a real error (the "stuck forever on
-    // uploading" bug was silent `return`s / empty catches leaving the popup
-    // spinning). apply() is the ONLY exit that touches the modal.
+
+
+
     const apply = (modal) => setShareModal((m) => {
       const open = m && m.kind === kind && m.id === id
       return open ? modal : m
@@ -705,8 +705,8 @@ export default function RiftTimeline({ lang, onOpenVod, profile, subTab, onSubTa
     const fail = (detail, errType) => {
       stageLog('fail', { detail, errType })
       apply({ kind, id, url: '', videoUrl: '', name: '', uploading: false, error: true, errorDetail: detail || '', errType: errType || 'unknown', logTail: '' })
-      /* Surface the backend diagnostic tail right in the popup so the real
-         failing step is visible without opening devtools. */
+
+
       readShareLog().then((tail) => {
         if (tail && tail.trim()) {
           console.warn(`[share:${kind}:${id}] log tail:\n${tail}`)
@@ -714,9 +714,9 @@ export default function RiftTimeline({ lang, onOpenVod, profile, subTab, onSubTa
         }
       }).catch(() => {})
     }
-    /* Race each long-running step against a hard timeout so the popup can never
-       spin forever: on timeout we fail fast with a real message and the late
-       result is discarded. */
+
+
+
     const withTimeout = (promise, ms, label) => new Promise((resolve) => {
       let settled = false
       const done = (v) => { if (!settled) { settled = true; resolve(v) } }
@@ -741,10 +741,10 @@ export default function RiftTimeline({ lang, onOpenVod, profile, subTab, onSubTa
         shareUrl = entry.shareUrl || ''
         videoUrl = entry.videoUrl || ''
         shareName = (entry.name && entry.name.trim()) || highlightLabel(lang, entry.hl, entry.champion || '')
-        /* Sharing never blocks on a background job: if the standalone clip isn't
-           cut yet, cut it RIGHT NOW from the VOD (fast, verified seek). The link
-           only appears once the file is ready, so it always works even if the
-           worker hasn't gotten to this highlight yet. */
+
+
+
+
         if (!videoPath) {
           const hl = entry.hl || {}
           const vod = vods.find(v => v.id === entry.vodId)
@@ -756,11 +756,11 @@ export default function RiftTimeline({ lang, onOpenVod, profile, subTab, onSubTa
             fail(t(lang, 'shareNoClip'), 'missing')
             return
           }
-          /* If the standalone clip is already being cut (worker / opened the VOD),
-             WAIT for it and reuse the file. Never start a second Media
-             Foundation transcode on the same source: two concurrent cuts of
-             the same VOD starve each other — that is exactly the "stuck for
-             minutes then timeout" seen in the share logs. */
+
+
+
+
+
           const cachedNow = loadHlStore()[id]
           let cut = null
           if (cachedNow && cachedNow.clipPath) {
@@ -936,8 +936,8 @@ export default function RiftTimeline({ lang, onOpenVod, profile, subTab, onSubTa
   const matchRole = (vod) => {
     if (filterRole === 'all') return true
     let r = String(vod.role || '').toUpperCase()
-    /* Fallback: some VODs (pre-role-capture or ARAM) have no stored role, so
-       derive it from the resolved match participants' lane/role. */
+
+
     if (!r) {
       const me = [...(vod.team1 || []), ...(vod.team2 || [])].find(p => p.isPlayer || p.is_player)
       if (me) r = String(me.lane || me.role || me.position || '').toUpperCase()
@@ -969,7 +969,7 @@ export default function RiftTimeline({ lang, onOpenVod, profile, subTab, onSubTa
   }
   const filteredVods = vods.filter(v => matchQueue(v) && matchRole(v) && matchResult(v) && matchChamp(v) && matchFav(v))
 
-  /* Distinct champions present in VODs, A-Z */
+
   const championList = [...new Set(vods.map(v => v.champion).filter(Boolean))].sort((a, b) => a.localeCompare(b))
   const champIconMap = {}
   vods.forEach(v => { if (v.champion && v.championIcon && !champIconMap[v.champion]) champIconMap[v.champion] = v.championIcon })

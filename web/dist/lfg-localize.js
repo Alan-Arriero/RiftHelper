@@ -1,4 +1,4 @@
-// Translate interface labels only. Player messages and names are left untouched.
+
 (() => {
   const en = {
     'Equipo': 'Team', 'Perfil': 'Profile', 'EL PUNTO DE ENCUENTRO DE LA GRIETA': 'THE RIFT MEETING POINT',

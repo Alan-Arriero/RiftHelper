@@ -205,8 +205,8 @@ body {
 .summoner-topbar .topbar-left { grid-column: 2; justify-self: center; width: 100%; }
 .summoner-topbar .topbar-right { grid-column: 3; justify-self: end; margin-left: 0; }
 
-/* Public LFG hub: keep the summoner search in normal layout flow to prevent
-   the sticky topbar from covering browser navigation or page content. */
+
+
 .lfg-hub-bar { position:sticky; top:0; justify-content:space-between; min-height:64px; padding:9px 26px; background:var(--bg); border-bottom:1px solid var(--border); backdrop-filter:blur(14px); }
 .lfg-hub-brand { display:flex; align-items:center; gap:10px; color:var(--text); font-weight:800; letter-spacing:.02em; }
 .lfg-hub-brand img { width:32px; height:32px; border-radius:9px; object-fit:cover; }
@@ -1001,7 +1001,7 @@ body {
   padding: 60px 20px 40px;
 }
 
-/* ── Hero Typewriter ──────────────────────────────── */
+
 
 .hero-typewriter {
   display: flex;
@@ -1059,7 +1059,7 @@ body {
 }
 
 
-/* ── Profile Header ── */
+
 .profile-header {
   display: flex;
   align-items: center;
@@ -1285,7 +1285,7 @@ body {
   50% { box-shadow: 0 0 16px rgba(0, 255, 157, 0.3); }
 }
 
-/* ── Profile Layout ── */
+
 .profile-layout {
   display: flex;
   gap: 16px;
@@ -1327,7 +1327,7 @@ body {
   max-width: 42%;
 }
 
-/* ── Recording Overlay ── */
+
 .recording-overlay {
   position: fixed;
   top: 96px;
@@ -1444,7 +1444,7 @@ body {
   }
 }
 
-/* ── Rank Cards ── */
+
 .rank-cards {
   display: flex;
   flex-direction: column;
@@ -1573,7 +1573,7 @@ body {
   justify-content: center;
 }
 
-/* ── Champion Stats ── */
+
 .champion-stats {
   border-radius: 14px;
   background: var(--card);
@@ -3842,7 +3842,7 @@ button.p-name:hover {
   height: 22px;
 }
 
-/* ── AI Coach web-only notice ── */
+
 
 .ai-coach-web-notice-overlay {
   position: fixed;
@@ -3890,7 +3890,7 @@ button.p-name:hover {
   border-radius: 10px;
 }
 
-/* ── App settings theme row ── */
+
 
 .rt-toggle-row .theme-toggle {
   width: 36px;
@@ -5465,7 +5465,7 @@ button.p-name:hover {
   }
 }
 
-/* ─── AI Coach ──────────────────────────────────────────── */
+
 
 @keyframes ai-ring-pulse {
   0%   { transform: scale(1);    opacity: 0.6; }
@@ -5503,7 +5503,7 @@ button.p-name:hover {
   to   { background-position: 200% 0; }
 }
 
-/* ── FAB ──────────────────────────────────────────── */
+
 
 .ai-coach-fab {
   position: fixed;
@@ -5573,7 +5573,7 @@ button.p-name:hover {
   filter: drop-shadow(0 0 10px rgba(0, 229, 255, 0.6));
 }
 
-/* ── Overlay ──────────────────────────────────────── */
+
 
 .ai-coach-overlay {
   position: fixed;
@@ -5589,7 +5589,7 @@ button.p-name:hover {
   to   { opacity: 1; }
 }
 
-/* ── Panel ────────────────────────────────────────── */
+
 
 .ai-coach-panel {
   position: fixed;
@@ -5611,7 +5611,7 @@ button.p-name:hover {
   animation: ai-panel-in 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* ── Resize handle ────────────────────────────────── */
+
 
 .ai-coach-resize-handle {
   position: absolute;
@@ -5630,7 +5630,7 @@ button.p-name:hover {
   box-shadow: 0 0 12px rgba(0, 229, 255, 0.3);
 }
 
-/* ── Header ───────────────────────────────────────── */
+
 
 .ai-coach-header {
   display: flex;
@@ -5652,7 +5652,7 @@ button.p-name:hover {
   flex: 1;
 }
 
-/* ── Header buttons ───────────────────────────────── */
+
 
 .ai-coach-close {
   width: 32px;
@@ -5698,7 +5698,7 @@ button.p-name:hover {
   box-shadow: 0 0 12px rgba(122, 162, 247, 0.2);
 }
 
-/* ── Language selector (inline) ───────────────────── */
+
 
 .ai-coach-lang {
   position: relative;
@@ -5800,7 +5800,7 @@ button.p-name:hover {
   font-size: 12px;
 }
 
-/* ── Chat area ────────────────────────────────────── */
+
 
 .ai-coach-chat {
   flex: 1;
@@ -5826,7 +5826,7 @@ button.p-name:hover {
   border-radius: 10px;
 }
 
-/* ── Messages ─────────────────────────────────────── */
+
 
 .ai-coach-msg {
   display: flex;
@@ -5882,7 +5882,7 @@ button.p-name:hover {
   box-shadow: 0 2px 12px rgba(120, 90, 255, 0.25);
 }
 
-/* ── Markdown in coach bubbles ────────────────────── */
+
 
 .ai-coach-markdown {
   font-size: 13px;
@@ -5970,7 +5970,7 @@ button.p-name:hover {
   font-weight: 700;
 }
 
-/* ── Typewriter ───────────────────────────────────── */
+
 
 .ai-coach-typed-text {
   display: inline;
@@ -5984,7 +5984,7 @@ button.p-name:hover {
   margin-left: 1px;
 }
 
-/* ── Typing dots ──────────────────────────────────── */
+
 
 .ai-coach-typing {
   display: flex;
@@ -6006,7 +6006,7 @@ button.p-name:hover {
 .ai-coach-typing span:nth-child(2) { animation-delay: 0.2s; }
 .ai-coach-typing span:nth-child(3) { animation-delay: 0.4s; }
 
-/* ── Copy prompt button ───────────────────────────── */
+
 
 .ai-coach-copy-prompt {
   display: inline-flex;
@@ -6031,7 +6031,7 @@ button.p-name:hover {
   box-shadow: 0 0 10px rgba(0, 229, 255, 0.1);
 }
 
-/* ── Input area ───────────────────────────────────── */
+
 
 .ai-coach-input-area {
   display: flex;
@@ -6100,7 +6100,7 @@ button.p-name:hover {
   box-shadow: none;
 }
 
-/* ── Actions row (after last message) ─────────────── */
+
 
 .ai-coach-actions-row {
   display: flex;
@@ -6135,7 +6135,7 @@ button.p-name:hover {
   transform: translateY(0) scale(0.97);
 }
 
-/* ── Match picker overlay ─────────────────────────── */
+
 
 .ai-coach-picker-overlay {
   position: fixed;
@@ -6365,7 +6365,7 @@ button.p-name:hover {
   box-shadow: none;
 }
 
-/* ── Mobile ───────────────────────────────────────── */
+
 
 @media (max-width: 640px) {
   .ai-coach-fab {
@@ -6390,9 +6390,9 @@ button.p-name:hover {
   }
 }
 
-/* ═══════════════════════════════════════════════════════
-   MOBILE HAMBURGER BUTTON (≤920px only)
-   ═══════════════════════════════════════════════════════ */
+
+
+
 
 .nav-hamburger {
   position: fixed;
@@ -6467,9 +6467,9 @@ button.p-name:hover {
   box-shadow: 0 0 16px rgba(0, 229, 255, 0.35);
 }
 
-/* ═══════════════════════════════════════════════════════
-   NAV SIDEBAR — Icon Rail + Hover Expand
-   ═══════════════════════════════════════════════════════ */
+
+
+
 
 .nav-backdrop {
   position: fixed;
@@ -6487,7 +6487,7 @@ button.p-name:hover {
   pointer-events: auto;
 }
 
-/* Invisible hover trigger zone on the left edge */
+
 .nav-hover-trigger {
   position: fixed;
   top: 0;
@@ -6518,7 +6518,7 @@ button.p-name:hover {
   display: none;
 }
 
-/* Expanded state on hover */
+
 .nav-sidebar.expanded {
   width: 260px;
   box-shadow: 4px 0 40px rgba(0, 229, 255, 0.1),
@@ -6526,7 +6526,7 @@ button.p-name:hover {
   border-right-color: rgba(0, 229, 255, 0.15);
 }
 
-/* ── Header ── */
+
 .nav-sidebar-header {
   display: flex;
   align-items: center;
@@ -6569,7 +6569,7 @@ button.p-name:hover {
   opacity: 1;
 }
 
-/* ── Nav Items ── */
+
 .nav-items {
   flex: 1;
   padding: 12px 8px;
@@ -6667,17 +6667,17 @@ button.p-name:hover {
   opacity: 1;
 }
 
-/* Collapsed: active icon glows neon */
+
 .nav-item.active .nav-item-icon {
   filter: drop-shadow(0 0 6px var(--cyan)) drop-shadow(0 0 12px rgba(0, 229, 255, 0.3));
 }
 
-/* Expanded: lift the active glow a bit */
+
 .nav-sidebar.expanded .nav-item.active .nav-item-icon {
   filter: drop-shadow(0 0 4px var(--cyan));
 }
 
-/* ── Tooltip for collapsed labels ── */
+
 .nav-sidebar:not(.expanded) .nav-item {
   position: relative;
 }
@@ -6707,7 +6707,7 @@ button.p-name:hover {
   opacity: 1;
 }
 
-/* ── Footer ── */
+
 .nav-sidebar-footer {
   padding: 8px;
   border-top: 1px solid rgba(0, 229, 255, 0.06);
@@ -6721,7 +6721,7 @@ button.p-name:hover {
   color: var(--text);
 }
 
-/* ── Nav Submenu ── */
+
 .nav-item-wrap {
   position: relative;
 }
@@ -6763,7 +6763,7 @@ button.p-name:hover {
   background: rgba(0, 229, 255, 0.1);
 }
 
-/* ── Rift Timeline Sub-tabs ── */
+
 .rt-subtabs {
   display: flex;
   gap: 4px;
@@ -6792,7 +6792,7 @@ button.p-name:hover {
   border-color: rgba(0, 229, 255, 0.2);
 }
 
-/* ── Clip Cards ── */
+
 .rt-card-clip {
   cursor: pointer;
   padding: 0;
@@ -6938,7 +6938,7 @@ button.p-name:hover {
   color: var(--red);
 }
 
-/* ── Mobile Hamburger (shown only ≤920px) ── */
+
 @media (min-width: 921px) {
   .nav-hamburger {
     display: none !important;
@@ -7035,9 +7035,9 @@ button.p-name:hover {
   color: var(--text-secondary);
 }
 
-/* ═══════════════════════════════════════════════════════
-   RIFT TIMELINE VIEW
-   ═══════════════════════════════════════════════════════ */
+
+
+
 
 .rt-view {
   padding: 24px 28px 60px;
@@ -7281,7 +7281,7 @@ button.p-name:hover {
   font-family: monospace;
 }
 
-/* Storage usage bar */
+
 .rt-storage {
   display: flex;
   flex-direction: column;
@@ -7505,7 +7505,7 @@ button.p-name:hover {
   padding: 2px 6px;
 }
 
-/* ── Favorite star on VOD cards ───────────────────────────── */
+
 .rt-card-fav {
   position: absolute;
   top: 6px;
@@ -7667,7 +7667,7 @@ button.p-name:hover {
   background: var(--border);
 }
 
-/* ── Delete confirmation modal ──────────────────────────── */
+
 @keyframes rt-modal-in {
   from { opacity: 0; transform: scale(0.92) translateY(8px); }
   to   { opacity: 1; transform: scale(1) translateY(0); }
@@ -7787,7 +7787,7 @@ button.p-name:hover {
   transform: translateY(-1px);
 }
 
-/* ── Settings overlay ── */
+
 
 .rt-settings-overlay {
   position: fixed;
@@ -7812,7 +7812,7 @@ button.p-name:hover {
   flex-direction: column;
 }
 
-/* ── Global settings hub: sectioned layout ─────────────────── */
+
 
 .app-settings-panel {
   width: 560px;
@@ -7963,7 +7963,7 @@ button.p-name:hover {
   padding-left: 2px;
 }
 
-/* Segmented control (audio source) */
+
 .settings-segmented {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -8013,7 +8013,7 @@ body.light .settings-segment.active {
   min-width: 0;
 }
 
-/* Pending match pill + notice */
+
 .vod-pending-pill {
   display: inline-flex;
   align-items: center;
@@ -8167,7 +8167,7 @@ body.light .settings-segment.active {
   box-shadow: var(--glow-cyan);
 }
 
-/* Recording quality / FPS dropdowns — polished variant */
+
 .settings-recording-select {
   padding: 9px 32px 9px 14px;
   border-radius: 10px;
@@ -8203,7 +8203,7 @@ body.light .settings-segment.active {
   color: var(--text);
 }
 
-/* Clip hotkey capture button */
+
 .clip-hotkey-capture {
   min-width: 150px;
   font-family: 'JetBrains Mono', monospace;
@@ -8309,7 +8309,7 @@ body.light .settings-segment.active {
   opacity: 0.8;
 }
 
-/* ── App Settings neon enhancements ── */
+
 
 .app-settings-panel {
   border-color: rgba(0, 229, 255, 0.2);
@@ -8370,7 +8370,7 @@ body.light .settings-segment.active {
   object-fit: cover;
 }
 
-/* ── Rift Timeline web banner ── */
+
 
 .rt-web-banner {
   display: flex;
@@ -8407,7 +8407,7 @@ body.light .settings-segment.active {
   pointer-events: none;
 }
 
-/* ── Hotkey capture input ── */
+
 
 .rt-hotkey-wrap {
   position: relative;
@@ -8467,7 +8467,7 @@ body.light .settings-segment.active {
   animation: rt-rec-pulse 1.2s ease-in-out infinite;
 }
 
-/* ── Enhanced settings neon glow ── */
+
 
 .rt-settings-panel {
   border-color: rgba(0, 229, 255, 0.12);
@@ -8496,23 +8496,23 @@ body.light .settings-segment.active {
   box-shadow: 0 0 12px rgba(0, 229, 255, 0.25);
 }
 
-/* ═══════════════════════════════════════════════════════
-   VOD PLAYER
-   ═══════════════════════════════════════════════════════ */
+
+
+
 
 .vod-player-view {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  /* margin-left shifts the box right; width must shrink accordingly or the
-     right edge (teams sidebar close button) overflows past the window */
+
+
   width: calc(100% - 64px);
   background: var(--bg);
   margin-left: 64px;
   transition: margin-left 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* While the sidebar is expanded, reserve its full open width instead */
+
 body.sidebar-expanded .vod-player-view {
   width: calc(100% - 260px);
   margin-left: 260px;
@@ -8622,7 +8622,7 @@ body.sidebar-expanded .vod-player-view {
   display: flex;
   align-items: center;
   justify-content: center;
-  /* Contain all z-index fight inside this subtree. */
+
   isolation: isolate;
 }
 
@@ -8654,7 +8654,7 @@ body.sidebar-expanded .vod-player-view {
   background: rgba(255, 255, 255, 0.15);
 }
 
-/* Hidden <video> element — off-screen but still paints for canvas drawImage */
+
 .vod-video-hidden {
   position: fixed;
   top: -9999px;
@@ -8673,9 +8673,9 @@ body.sidebar-expanded .vod-player-view {
   pointer-events: none;
 }
 
-/* Transparent overlay that captures hover events for the deck auto-hide.
-   Canvas pointer-events:none doesn't reliably forward hover in all
-   WebView2/GPU combos, so this explicit overlay guarantees it. */
+
+
+
 .vod-hover-layer {
   position: absolute;
   inset: 0;
@@ -8781,8 +8781,8 @@ body.sidebar-expanded .vod-player-view {
   justify-content: center;
   background: radial-gradient(circle at center, rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.05));
   transition: background 0.2s;
-  /* explicit stacking: a playing <video> gets promoted to its own composite
-     layer and would otherwise paint above these overlays */
+
+
   z-index: 20;
   will-change: transform;
 }
@@ -8815,9 +8815,9 @@ body.sidebar-expanded .vod-player-view {
     inset 0 0 22px rgba(0, 229, 255, 0.2);
 }
 
-/* ═══════════════════════════════════════════════════════
-   NEON MATCH TIMELINE (VOD player)
-   ═══════════════════════════════════════════════════════ */
+
+
+
 
 .vtl {
   flex-shrink: 0;
@@ -8880,7 +8880,7 @@ body.sidebar-expanded .vod-player-view {
 .lg.ally  { background: #00ff9d; box-shadow: 0 0 6px rgba(0, 255, 157, 0.9); }
 .lg.enemy { background: #ff9f45; box-shadow: 0 0 6px rgba(255, 159, 69, 0.9); }
 
-/* event filter toggles */
+
 .vtl-filter {
   display: inline-flex;
   align-items: center;
@@ -8908,7 +8908,7 @@ body.sidebar-expanded .vod-player-view {
 .vtl-filter.on.inhib { color: #00ff9d; border-color: rgba(0, 255, 157, 0.45); background: rgba(0, 255, 157, 0.08); }
 .vtl-filter.on.baron { color: #ff9f45; border-color: rgba(255, 159, 69, 0.45); background: rgba(255, 159, 69, 0.08); }
 
-/* clip editor toolbar — lives above the timeline track */
+
 .vtl-clip-bar {
   display: flex;
   align-items: center;
@@ -8964,7 +8964,7 @@ body.sidebar-expanded .vod-player-view {
   color: #ff3d5e;
 }
 
-/* clip final-confirm preview modal */
+
 .vtl-confirm-backdrop {
   position: absolute;
   inset: 0;
@@ -9028,7 +9028,7 @@ body.sidebar-expanded .vod-player-view {
   padding: 6px 14px;
 }
 
-/* clip range region on the timeline track */
+
 .vtl-clip-range {
   position: absolute;
   top: 6px;
@@ -9041,7 +9041,7 @@ body.sidebar-expanded .vod-player-view {
   box-shadow: inset 0 0 24px rgba(255, 45, 120, 0.12);
 }
 
-/* draggable handles for the clip start/end */
+
 .vtl-clip-handle {
   position: absolute;
   top: 50%;
@@ -9082,7 +9082,7 @@ body.sidebar-expanded .vod-player-view {
   opacity: 1;
 }
 
-/* track */
+
 .vtl-track {
   position: relative;
   height: 64px;
@@ -9096,7 +9096,7 @@ body.sidebar-expanded .vod-player-view {
   cursor: pointer;
 }
 
-/* time bubble following the mouse */
+
 .vtl-cursor-tip {
   position: absolute;
   top: 4px;
@@ -9115,7 +9115,7 @@ body.sidebar-expanded .vod-player-view {
   box-shadow: 0 2px 14px rgba(0, 229, 255, 0.45);
 }
 
-/* base rail across the middle */
+
 .vtl-track::before {
   content: '';
   position: absolute;
@@ -9178,7 +9178,7 @@ body.sidebar-expanded .vod-player-view {
   font-variant-numeric: tabular-nums;
 }
 
-/* event markers */
+
 .vtl-ev {
   position: absolute;
   bottom: 50%;
@@ -9197,7 +9197,7 @@ body.sidebar-expanded .vod-player-view {
   background: linear-gradient(180deg, rgba(16, 19, 36, 0.95), rgba(10, 12, 26, 0.98));
   backdrop-filter: blur(4px);
   transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s;
-  /* stem connects the marker to the rail; length depends on lane */
+
   --stem-h: 7px;
 }
 .vtl-ev::after {
@@ -9211,12 +9211,12 @@ body.sidebar-expanded .vod-player-view {
   opacity: 0.35;
   transform: translateX(-50%);
 }
-/* lanes raise stacked markers */
+
 .vtl-ev.lane-1 { --lane-shift: 15px; }
 .vtl-ev.lane-2 { --lane-shift: 30px; }
 .vtl-ev.lane-3 { --lane-shift: 45px; }
 
-/* event count badge (clustered multi-kill / multi-event) */
+
 .vtl-ev-badge {
   position: absolute;
   top: -5px;
@@ -9236,21 +9236,21 @@ body.sidebar-expanded .vod-player-view {
   box-shadow: 0 0 6px currentColor;
 }
 
-/* personal kills — neon cyan, above rail */
+
 .vtl-ev.kill {
   color: #00e5ff;
   border-color: rgba(0, 229, 255, 0.55);
   box-shadow: 0 0 12px rgba(0, 229, 255, 0.28), inset 0 0 8px rgba(0, 229, 255, 0.08);
 }
 
-/* personal assists — violet */
+
 .vtl-ev.assist {
   color: #c084fc;
   border-color: rgba(192, 132, 252, 0.55);
   box-shadow: 0 0 12px rgba(192, 132, 252, 0.28), inset 0 0 8px rgba(192, 132, 252, 0.08);
 }
 
-/* personal deaths — red, hangs BELOW the rail */
+
 .vtl-ev.death {
   bottom: auto;
   top: 50%;
@@ -9265,7 +9265,7 @@ body.sidebar-expanded .vod-player-view {
   bottom: 100%;
 }
 
-/* ally objectives — neon green */
+
 .vtl-ev.tower.ally,
 .vtl-ev.inhib.ally,
 .vtl-ev.baron.ally {
@@ -9274,7 +9274,7 @@ body.sidebar-expanded .vod-player-view {
   box-shadow: 0 0 12px rgba(0, 255, 157, 0.26), inset 0 0 8px rgba(0, 255, 157, 0.07);
 }
 
-/* enemy objectives — neon amber */
+
 .vtl-ev.tower.enemy,
 .vtl-ev.inhib.enemy,
 .vtl-ev.baron.enemy {
@@ -9293,7 +9293,7 @@ body.sidebar-expanded .vod-player-view {
 .vtl-ev.ally:hover  { box-shadow: 0 0 22px rgba(0, 255, 157, 0.6), inset 0 0 10px rgba(0, 255, 157, 0.14); }
 .vtl-ev.enemy:hover { box-shadow: 0 0 22px rgba(255, 159, 69, 0.6), inset 0 0 10px rgba(255, 159, 69, 0.14); }
 
-/* tooltip */
+
 .vtl-ev[data-tip]:hover::before {
   content: attr(data-tip);
   position: absolute;
@@ -9313,7 +9313,7 @@ body.sidebar-expanded .vod-player-view {
   z-index: 20;
 }
 
-/* loading shimmer / empty state */
+
 .vtl-shimmer {
   position: absolute;
   inset: 0;
@@ -9348,7 +9348,7 @@ body.sidebar-expanded .vod-player-view {
   .vtl-legend { gap: 10px; }
 }
 
-/* ── Hover control deck ── */
+
 .vod-deck {
   position: absolute;
   left: 0; right: 0; bottom: 0;
@@ -9527,7 +9527,7 @@ body.sidebar-expanded .vod-player-view {
   cursor: pointer;
 }
 
-/* ── Right sidebar ── */
+
 
 .vod-sidebar-right {
   width: 340px;
@@ -9715,11 +9715,11 @@ body.sidebar-expanded .vod-player-view {
   font-size: 13px;
 }
 
-/* (old events bar replaced by .vtl neon timeline) */
 
-/* ═══════════════════════════════════════════════════════
-   RESPONSIVE - NAV + TIMELINE
-   ═══════════════════════════════════════════════════════ */
+
+
+
+
 
 @media (max-width: 1200px) {
   .rt-grid {
@@ -9976,7 +9976,7 @@ body.sidebar-expanded .vod-player-view {
   to { opacity: 1; }
 }
 
-/* === Highlights (Rift Timeline) === */
+
 .rt-hl-view {
   display: flex;
   flex-direction: column;
@@ -10377,7 +10377,7 @@ body.sidebar-expanded .vod-player-view {
   color: var(--muted) !important;
 }
 
-/* Highlight pill in VOD player topbar */
+
 .vod-highlight-pill {
   display: inline-flex;
   align-items: center;
@@ -10401,7 +10401,7 @@ body.sidebar-expanded .vod-player-view {
   box-shadow: 0 0 8px var(--cyan);
 }
 
-/* ── Inline clip bar (seek bar integration) ──────────────── */
+
 .vod-seek-bar-wrap {
   padding: 6px 0 2px;
   width: 100%;
@@ -10511,7 +10511,7 @@ body.sidebar-expanded .vod-player-view {
   opacity: 1;
 }
 
-/* Clip bar — inline controls below seek bar */
+
 .vod-clip-bar {
   display: flex;
   align-items: center;
@@ -10660,7 +10660,7 @@ body.sidebar-expanded .vod-player-view {
 }
 
 
-/* -- Cooldowns section --------------------------------------- */
+
 .cd-hero {
   display: flex;
   align-items: flex-end;
@@ -11365,7 +11365,7 @@ body.sidebar-expanded .vod-player-view {
   }
 }
 
-/* Keep the match table readable; narrow viewports scroll instead of squeezing columns. */
+
 @media (max-width: 900px) {
   .match-list {
     width: 100%;

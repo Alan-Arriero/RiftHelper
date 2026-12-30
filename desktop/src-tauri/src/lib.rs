@@ -5,26 +5,26 @@ use std::sync::Mutex;
 
 use std::os::windows::process::CommandExt;
 
-/// libobs (OBS)-based game-capture recorder. Optional at build time: the
-/// OBS engine is only used when it has been bootstrapped and enabled.
+
+
 mod obs_recorder;
 
-/// Highlight clip extraction (Windows Media Foundation transcode).
+
 #[cfg(windows)]
 mod clip;
 
-/// Recording engine switcher: true once a libobs session is active.
+
 static OBS_ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-/// Path of the ongoing OBS recording so stop can finalize and report the file.
+
 static OBS_OUTPUT: Mutex<Option<String>> = Mutex::new(None);
-/// In-game clock (seconds) at the moment the recording's first frame was
-/// captured (= gameTimeOffset). Lets us translate a hotkey press during a live
-/// recording into absolute seconds into the video file.
+
+
+
 static REC_GAME_START: Mutex<Option<f64>> = Mutex::new(None);
-/// Reusable HTTP client for the LCD API. Created once, shared across all calls
-/// to `query_current_game_time()` and `lcd_get_json()` to avoid allocating a
-/// new TLS context + connection pool on every invocation (~100+ times per game
-/// in the thumbnail worker).
+
+
+
+
 static LCD_HTTP: std::sync::OnceLock<reqwest::blocking::Client> = std::sync::OnceLock::new();
 fn lcd_http() -> &'static reqwest::blocking::Client {
     LCD_HTTP.get_or_init(|| {
@@ -35,33 +35,33 @@ fn lcd_http() -> &'static reqwest::blocking::Client {
             .expect("failed to build LCD HTTP client")
     })
 }
-/// The clip duration (seconds) requested by the user (10/15/30/45/60). Set on
-/// start so the hotkey worker uses the current configured value immediately.
+
+
 static REC_CLIP_DURATION: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(30);
-/// Current clip hotkey name (e.g. "F9" or "Ctrl+Shift+F5"). Read by the long
-/// lived hotkey worker; changed by `set_clip_hotkey`.
+
+
 static CLIP_HOTKEY_NAME: Mutex<Option<String>> = Mutex::new(None);
 
-/// Serializes Media Foundation frame extraction (VOD + clip thumbnails).
-/// Each extraction decodes video from frame 0 up to the target second, which
-/// is CPU/GPU heavy; without the lock, opening a list of thumbs storms the
-/// machine and makes the whole PC feel slow.
+
+
+
+
 static THUMB_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-/// A clip of the live recording requested by the hotkey, expressed as absolute
-/// video seconds [start_abs, end_abs]. It cannot be cut while the MP4 is still
-/// being written (the moov atom lands at finalize), so it's queued and realized
-/// right after `stop_recording()` finalizes the file.
+
+
+
+
 struct PendingClip {
     start_abs: f64,
     end_abs: f64,
-    /// Wall-clock time of the request, used for ordering + clip metadata.
+
     req_at: u64,
 }
 static PENDING_CLIPS: Mutex<Vec<PendingClip>> = Mutex::new(Vec::new());
 
-/// A realized clip returned from `stop_recording`: an absolute path to the
-/// freshly cut mp4 plus its thumbnail jpg.
+
+
 #[derive(Serialize)]
 struct RealizedClip {
     path: String,
@@ -70,8 +70,8 @@ struct RealizedClip {
     end_abs: f64,
 }
 
-/// Append a line to the audio debug log at %APPDATA%\com.rifthelper.desktop\rift-helper-audio.log
-/// so we can diagnose audio capture failures that `eprintln!` can't show (GUI app has no console).
+
+
 fn audio_log(msg: &str) {
     eprintln!("[RiftHelper] {msg}");
     if let Some(appdata) = std::env::var_os("APPDATA") {
@@ -100,19 +100,19 @@ struct EventCaptureHandle {
 
 static EVENT_CAPTURE: Mutex<Option<EventCaptureHandle>> = Mutex::new(None);
 
-/* Raw "gameMode\tgameType" of the most recently recorded game, read from the
-   Live Client Data API while capturing. Used by the frontend to detect
-   practice/custom games, which Riot never indexes in Match-V5 (so those VODs
-   must not be created as "pending"). Cleared at every start_recording. */
+
+
+
+
 static LAST_GAME_MODE: Mutex<Option<String>> = Mutex::new(None);
 
-/* ── Live Client Data API event capture ─────────────────────────────
-   The Riot match timeline endpoint can take minutes (or hours) to be
-   indexed after a game ends. The in-game Live Client Data API on
-   127.0.0.1:2999 exposes the same kill/objective events in real time,
-   so we poll it while recording and dump a sibling `.events.json`
-   next to the video. The frontend prefers this file for an instant
-   timeline and only falls back to the backend when it is missing. */
+
+
+
+
+
+
+
 
 fn lcd_client() -> &'static reqwest::blocking::Client {
     lcd_http()
@@ -155,8 +155,8 @@ fn stop_event_capture() {
 fn run_event_capture(events_path: String, stop: Arc<std::sync::atomic::AtomicBool>) {
     let client = lcd_client();
 
-    /* Phase 1: roster + local player. Retries because the LCD port comes
-       up slightly after the recording starts. */
+
+
     let mut players_json: Vec<serde_json::Value> = Vec::new();
     let mut name_team: std::collections::HashMap<String, i64> =
         std::collections::HashMap::new();
@@ -203,8 +203,8 @@ fn run_event_capture(events_path: String, stop: Arc<std::sync::atomic::AtomicBoo
                 }
             }
         }
-        // Grab the game mode early (same retry cadence as the roster) so the
-        // frontend can tell practice/custom games apart from indexed ones.
+
+
         {
             let known = LAST_GAME_MODE
                 .lock()
@@ -231,13 +231,13 @@ fn run_event_capture(events_path: String, stop: Arc<std::sync::atomic::AtomicBoo
     }
 
     if players_json.is_empty() {
-        return; // never got a roster; frontend falls back to the backend
+        return;
     }
 
-    /* The local player name needs retries: right after champ select the
-       endpoint can 404 briefly. NOTE: the LCD API returns Riot IDs with the
-       tag ("name#TAG") while roster/event names carry only the game name —
-       strip the tag or every is_player check fails. */
+
+
+
+
     for _ in 0..8u32 {
         if stop.load(std::sync::atomic::Ordering::SeqCst) {
             break;
@@ -275,7 +275,7 @@ fn run_event_capture(events_path: String, stop: Arc<std::sync::atomic::AtomicBoo
         std::thread::sleep(std::time::Duration::from_millis(700));
     }
 
-    /* Phase 2: poll events until the flag drops or the game ends. */
+
     let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut events_json: Vec<serde_json::Value> = Vec::new();
     let mut max_time = 0.0f64;
@@ -327,8 +327,8 @@ fn run_event_capture(events_path: String, stop: Arc<std::sync::atomic::AtomicBoo
                     let vteam = name_team
                         .get(&victim.to_lowercase())
                         .copied();
-                    // Team of the actor: the killer's side, or the opposite
-                    // tower/inhibitor's owner when only the victim is known.
+
+
                     let team = kteam.or_else(|| vteam.map(|t| if t == 100 { 200 } else { 100 }));
 
                     let mapped = match name {
@@ -679,8 +679,8 @@ fn downloads_folder() -> String {
     use windows::Win32::UI::Shell::SHGetKnownFolderPath;
     const FOLDERID_DOWNLOADS: windows::core::GUID =
         windows::core::GUID::from_u128(0x374de290_123f_4565_9164_39c4925e467b);
-    // SAFETY: FOLDERID_DOWNLOADS is a valid known-folder id and the returned
-    // PWSTR is freed via CoTaskMemFree below.
+
+
     let res = unsafe {
         SHGetKnownFolderPath(
             &FOLDERID_DOWNLOADS,
@@ -702,8 +702,8 @@ fn downloads_folder() -> String {
         .to_string()
 }
 
-/// Copies a clip/highlight file into the real Windows Downloads folder and
-/// opens Explorer with the copied file selected (so the user can rename it).
+
+
 #[tauri::command]
 async fn download_to_downloads(source: String) -> Result<String, String> {
     let src = std::path::Path::new(&source);
@@ -876,12 +876,12 @@ async fn set_clip_hotkey(app: tauri::AppHandle, key: String) -> Result<(), Strin
     let mut cfg = read_config(&app);
     cfg["clipHotkey"] = serde_json::json!(key);
     write_config(&app, &cfg);
-    // Re-register the global hotkey with the new key.
+
     spawn_hotkey_worker();
     Ok(())
 }
 
-/// Restrict the clip duration to the supported set {10,15,30,45,60}.
+
 fn normalize_clip_duration(d: i64) -> i64 {
     match d {
         10 | 15 | 45 | 60 => d,
@@ -889,8 +889,8 @@ fn normalize_clip_duration(d: i64) -> i64 {
     }
 }
 
-/// Bring the main RiftHelper window to the foreground. Used for the
-/// "focus after game" setting so the app appears when a match ends.
+
+
 #[tauri::command]
 async fn focus_window(app: tauri::AppHandle) -> Result<(), String> {
     use tauri::Manager;
@@ -901,15 +901,15 @@ async fn focus_window(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/* ── Clip hotkey (global, via RegisterHotKey) ─────────────────────────
-   A single long-lived thread owns the registration so it can be re-armed
-   cheaply when the user changes the key. It polls for WM_HOTKEY messages on
-   the thread queue (hwnd = NULL), so the hotkey fires even while the game or
-   another app has focus. The queue is realized once the MP4 is finalized. */
 
-/// Queue a clip of the *last configured seconds* of the live recording,
-/// ending at the moment the hotkey was pressed. Returns Ok(true) if a clip was
-/// queued, Ok(false) if nothing is recording.
+
+
+
+
+
+
+
+
 fn queue_clip_now() -> Result<bool, String> {
     if !OBS_ACTIVE.load(std::sync::atomic::Ordering::SeqCst) {
         return Ok(false);
@@ -931,9 +931,9 @@ fn queue_clip_now() -> Result<bool, String> {
     Ok(true)
 }
 
-/// Cut every queued clip from the just-finalized recording into
-/// `<recordings>/clips/` and build each one's thumbnail (at second 5 of the
-/// clip, i.e. clip_start + 5s). Returns the realized clips for the frontend.
+
+
+
 fn realize_pending_clips(video_path: &str, recordings: &str) -> Vec<RealizedClip> {
     #[cfg(windows)]
     {
@@ -955,7 +955,7 @@ fn realize_pending_clips(video_path: &str, recordings: &str) -> Vec<RealizedClip
         let mut realized = Vec::new();
         for pc in queued {
             if pc.end_abs - pc.start_abs < 0.2 {
-                continue; // nothing but a sliver to save
+                continue;
             }
             let stamp = pc.req_at;
             let clip_path = clips_dir.join(format!("{src_stem}_clip_{stamp}.mp4"));
@@ -965,9 +965,9 @@ fn realize_pending_clips(video_path: &str, recordings: &str) -> Vec<RealizedClip
             }
             let thumb_dir = thumbs_dir.join(format!("{src_stem}_clip_{stamp}.jpg"));
             let thumb_str = thumb_dir.to_string_lossy().to_string();
-            // Thumbnail around the 2-minute mark of the clip; if the clip is
-            // shorter, grab a frame near the end instead (never at the very
-            // start, which can be a black/fade frame).
+
+
+
             let clip_len = pc.end_abs - pc.start_abs;
             let at_sec = if clip_len >= 125.0 { 120.0 } else { (clip_len - 1.0).max(0.5) };
             clip::extract_thumbnail(&clip_str, &thumb_str, at_sec)
@@ -990,7 +990,7 @@ fn realize_pending_clips(video_path: &str, recordings: &str) -> Vec<RealizedClip
     }
 }
 
-/* --- Global-hotkey message worker. Runs for the lifetime of the app. --- */
+
 fn spawn_hotkey_worker() {
     #[cfg(windows)]
     {
@@ -1017,7 +1017,7 @@ fn run_hotkey_worker() {
 
     let mut current: Option<(u32, u32)> = None;
     loop {
-        // Re-register if the key changed.
+
         let desired = CLIP_HOTKEY_NAME
             .lock()
             .ok()
@@ -1039,7 +1039,7 @@ fn run_hotkey_worker() {
             current = desired;
         }
 
-        // Drain any queued messages (hwnd = NULL retrieves the thread queue).
+
         let mut msg: MSG = MSG::default();
         while unsafe { PeekMessageW(&mut msg, HWND::default(), 0, 0, PM_REMOVE).as_bool() } {
             if msg.message == WM_HOTKEY && (msg.wParam.0 as i32) == MY_HOTKEY_ID {
@@ -1054,8 +1054,8 @@ fn run_hotkey_worker() {
     }
 }
 
-/// Parse a hotkey spec like "F9", "Ctrl+Shift+F5", "Alt+F12" into
-/// (virtual-key, modifier-bits). Modifier bits match Win32 MOD_* values.
+
+
 fn parse_hotkey(name: &str) -> Option<(u32, u32)> {
     const MOD_ALT: u32 = 0x0001;
     const MOD_CONTROL: u32 = 0x0002;
@@ -1116,9 +1116,9 @@ fn default_recordings_folder() -> String {
         .to_string()
 }
 
-/* Persist a highlight: extract the [start, end] window of the source VOD video
-   into a dedicated `highlights/` folder as a small, standalone clip. Returns the
-   new (absolute) clip path, or NULL if extraction failed. */
+
+
+
 #[tauri::command]
 async fn export_highlight_copy(
     app: tauri::AppHandle,
@@ -1152,9 +1152,9 @@ async fn export_highlight_copy(
 
     #[cfg(windows)]
     {
-        // NEVER fall back to copying the source VOD: that created multi-GB
-        // "highlights" that last exactly as long as the whole recording. An
-        // export that can't be trimmed is a failure (None), never the VOD.
+
+
+
         if clip::cut_highlight(&video_path, &dest_str, start_sec, end_sec).is_ok() {
             return Ok(Some(dest_str));
         }
@@ -1170,9 +1170,9 @@ async fn export_highlight_copy(
     }
 }
 
-/// Diagnostics for the share/cut pipeline: a small log appended next to the
-/// recordings folder. Surfaced in the share popup on failure so the exact
-/// failing step is visible without opening devtools.
+
+
+
 fn share_log_line(app: &tauri::AppHandle, msg: &str) {
     use std::io::Write;
     let recordings = read_config(app)
@@ -1258,12 +1258,12 @@ async fn create_manual_clip(
 
     #[cfg(windows)]
     {
-        // Cut the window to a small clip. If the cut fails we do NOT copy the
-        // whole source VOD (that produced multi-GB "clips" impossible to share)
-        // — we clean up and report failure so the UI can show a real reason.
-        // The cut runs on its own thread with a hard timeout: Media Foundation
-        // can hang forever on a corrupt/locked source, and that used to leave
-        // the share popup stuck on "Preparando enlace…" with no way out.
+
+
+
+
+
+
         let cut_t0 = std::time::Instant::now();
         eprintln!(
             "[create_manual_clip] cut {:?} [{start_sec}..{end_sec}] label={name} -> {:?}",
@@ -1287,10 +1287,10 @@ async fn create_manual_clip(
                 return Err(format!("No se pudo generar el clip del highlight: {e}"));
             }
             Err(_) => {
-                // The cutter thread may still be running; its output is
-                // discarded. 900s covers full-res sequential re-encode from t=0
-                // on large 4K recordings (late highlights need to decode the
-                // whole file up to their window before writing a single byte).
+
+
+
+
                 share_log_line(&app, &"[cut] TIMEOUT (900s)".to_string());
                 eprintln!("[create_manual_clip] CUT TIMEOUT (900s): {clip_str}");
                 let _ = std::fs::remove_file(&clip_path);
@@ -1315,7 +1315,7 @@ async fn create_manual_clip(
         }
         share_log_line(&app, &format!("[cut] ok in {}s, {} bytes", cut_t0.elapsed().as_secs(), cut_meta));
         eprintln!("[create_manual_clip] clip ready: {clip_str} ({cut_meta} bytes)");
-        // Thumbnail at the very first second of the clip (second 1).
+
         let _thumb_g = THUMB_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         clip::extract_thumbnail(&clip_str, &thumb_str, 1.0).ok();
         drop(_thumb_g);
@@ -1329,13 +1329,13 @@ async fn create_manual_clip(
     }
 }
 
-/// Public share server the desktop app uploads clips/highlights to.
+
 const SHARE_ENDPOINT: &str = "https://rift-helper.com/api/share";
 
-/// Render free tier sleeps after ~15 min without traffic and answers with
-/// 503 (plus an HTML page while booting). GitHub Actions cron is unreliable
-/// (runs can lag hours), so the app also warms the server up right before
-/// sharing: cheap GETs until the server answers like itself (any non-503).
+
+
+
+
 async fn wake_share_server(endpoint: &str) {
     let endpoint = endpoint.to_string();
     tauri::async_runtime::spawn_blocking(move || {
@@ -1365,14 +1365,14 @@ async fn wake_share_server(endpoint: &str) {
     .ok();
 }
 
-/// Render free tier answers 503 (with an empty/HTML body) while it boots, so
-/// only those are retried. Cloudflare 429/403 challenges and other 4xx must
-/// NOT be hammered — repeating them only makes the block worse.
-/// Keep the public share server warm while RiftHelper runs. Render's free tier
-/// sleeps after ~15 min of no traffic, and a share then has to wait for a
-/// ~30-90s cold start. Pinging every 8 min (well under the 15 min idle limit)
-/// means the server is already up when the user hits "share" (~0.2s instead of
-/// minutes). Cheap GET /health, bounded timeout, run in the background.
+
+
+
+
+
+
+
+
 fn spawn_share_keepalive() {
     let base = std::env::var("RIFTHELPER_SHARE_URL").unwrap_or_else(|_| SHARE_ENDPOINT.to_string());
     let health = if base.ends_with("/api/share") {
@@ -1409,17 +1409,17 @@ fn share_retryable(status: reqwest::StatusCode) -> bool {
     )
 }
 
-/// Backoff (in seconds) between share-upload retries. Render free tier cold
-/// starts take ~30-60s and answer 503 while booting, so we go 2s, 4s, 6s ...
-/// up to 12s. The wake_share_server probe already warmed the server, so a
-/// healthy upload should succeed on the first attempt; retries exist only to
-/// ride out a Render cold start, and are bounded so the UI never spins for
-/// minutes (the "sharing takes forever" complaint).
+
+
+
+
+
+
 fn share_backoff(attempt: usize) -> u64 {
     (attempt as u64 * 2).min(12)
 }
 
-/// How many upload attempts before giving up (covers Render cold starts).
+
 const SHARE_MAX_ATTEMPTS: usize = 3;
 
 async fn post_bytes_limited(base: &str, suffix: &str, bytes: Vec<u8>, mime: &str) -> Result<serde_json::Value, String> {
@@ -1486,9 +1486,9 @@ async fn post_bytes_limited(base: &str, suffix: &str, bytes: Vec<u8>, mime: &str
     .map_err(|e| format!("upload task: {e}"))?
 }
 
-/// Upload a local clip/highlight video (and optional thumbnail) to the public
-/// share server so anyone with the link can stream it without the app (Discord,
-/// browser...). Returns { shareUrl, videoUrl, thumbUrl } or NULL on failure.
+
+
+
 #[tauri::command]
 async fn share_clip(
     app: tauri::AppHandle,
@@ -1551,8 +1551,8 @@ async fn share_clip(
     Ok(Some(result))
 }
 
-/// Single-attempt upload for the optional thumbnail: it must never delay the
-/// video's share link (a link without a preview is fine), so no retry loop.
+
+
 async fn post_bytes_once(base: &str, suffix: &str, bytes: Vec<u8>, mime: &str) -> Result<serde_json::Value, String> {
     let url = format!("{base}{suffix}");
     let mime = mime.to_string();
@@ -1599,9 +1599,9 @@ async fn set_recordings_folder(app: tauri::AppHandle, folder: String) -> Result<
     Ok(())
 }
 
-/* Rename a free-standing clip/highlight file in place: video mp4 plus, when
-   present and located next to it, its thumbnail jpg. Returns the new video
-   path so the UI can keep its card pointing at the live file. */
+
+
+
 #[tauri::command]
 async fn rename_clip_file(
     video_path: String,
@@ -1632,7 +1632,7 @@ async fn rename_clip_file(
     }
     std::fs::rename(src, &dst).map_err(|e| format!("rename mp4: {e}"))?;
 
-    // Rename the sibling thumbnail (recordings/clips/thumbnails) if provided.
+
     if let Some(tp) = thumb_path {
         let t = std::path::Path::new(&tp);
         if t.exists() {
@@ -1672,8 +1672,8 @@ async fn get_auto_record(app: tauri::AppHandle) -> Result<bool, String> {
 async fn set_auto_record(app: tauri::AppHandle, enabled: bool) -> Result<(), String> {
     let mut cfg = read_config(&app);
     cfg["autoRecord"] = serde_json::json!(enabled);
-    // Auto-record now implies OBS capture. The flag stays on even when auto
-    // record is disabled afterwards, so the app remains OBS-ready / elevated.
+
+
     if enabled {
         cfg["useObsCapture"] = serde_json::json!(true);
     }
@@ -1735,10 +1735,10 @@ async fn set_use_obs_capture(app: tauri::AppHandle, enabled: bool) -> Result<(),
     Ok(())
 }
 
-/// Setup / first-run flow for the OBS capture engine, called from the
-/// auto-record confirmation popup. Ensures the binaries are installed and the
-/// process is running elevated (UAC once). If it must relaunch (new libobs
-/// dll, or not elevated), the process exits and reopens on its own.
+
+
+
+
 #[tauri::command]
 async fn setup_obs_capture(app: tauri::AppHandle) -> Result<bool, String> {
     {
@@ -1772,7 +1772,7 @@ async fn get_audio_output_device(app: tauri::AppHandle) -> Result<String, String
 
 #[tauri::command]
 async fn set_audio_output_device(app: tauri::AppHandle, device_id: String) -> Result<(), String> {
-    // Empty string means "follow the system default".
+
     let normalized = device_id.trim().to_string();
     if !normalized.is_empty() {
         let known = unsafe { list_render_endpoints() }?
@@ -1842,15 +1842,15 @@ async fn get_disk_usage(app: tauri::AppHandle) -> Result<serde_json::Value, Stri
         .and_then(|v| v.as_str())
         .map(|s| s.to_string())
         .unwrap_or_else(default_recordings_folder);
-    // Walk up from the recordings folder until we find an existing root path.
+
     let root = std::path::Path::new(&folder);
     let root = if root.exists() {
         root
     } else {
-        // Walk parents to find the first existing ancestor.
+
         root.parent().unwrap_or(root)
     };
-    // On Windows, GetDiskFreeSpaceExW needs the root of the drive (e.g. "C:\").
+
     let root_str = root.to_string_lossy().to_string();
     let drive_root = if root_str.len() >= 2 && root_str.as_bytes()[1] == b':' {
         format!("{}\\", &root_str[..2])
@@ -1883,27 +1883,27 @@ async fn get_disk_usage(app: tauri::AppHandle) -> Result<serde_json::Value, Stri
     Err("Failed to get disk usage".to_string())
 }
 
-/// Outcome of waiting for the in-game clock.
+
 enum GameStartWait {
-    Started(f64), // gameTime in seconds when recording starts
+    Started(f64),
     Timeout,
     WindowClosed,
 }
 
-/// Polls Riot's Live Client Data API (port 2999, served by the game client)
-/// until the in-game session is reachable AND the loading screen has ended.
-/// Port 2999 only answers once the game process is up. During the loading
-/// screen, gameTime is frozen near 0. We wait for the clock to advance past
-/// a threshold (LOADING_GRACE_SECS) to ensure the game has actually started.
-/// If the window disappears the game was cancelled/dodged.
+
+
+
+
+
+
 fn wait_for_game_start(max_secs: u64) -> GameStartWait {
-    // The in-game clock (gameTime) only starts counting once the match begins,
-    // after the loading screen ends — it stays near 0 while loading. We want
-    // the recording to start at the exact in-game second 8 (00:08). To do that
-    // we confirm the clock is actually running (loading is over) and then fire
-    // the moment it reaches TARGET_START, polling finely so we land as close to
-    // 8.0s as possible and never a second before (7.x). OBS is already prepared
-    // (warm) by now, so `begin()` captures within a frame or two of this.
+
+
+
+
+
+
+
     const TARGET_START: f64 = 8.0;
 
     let client = match reqwest::blocking::Client::builder()
@@ -1915,10 +1915,10 @@ fn wait_for_game_start(max_secs: u64) -> GameStartWait {
     };
     let url = "https://127.0.0.1:2999/liveclientdata/gamestats";
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(max_secs);
-    // True when we observed the clock below the target (the normal ranked flow:
-    // we connect during champ select / loading, so we see it start from ~0).
-    // False means we only started seeing it after 00:10 already (a late join
-    // that cannot be rewound).
+
+
+
+
     let mut saw_below = false;
     let mut missing = 0u32;
     while std::time::Instant::now() < deadline {
@@ -1932,16 +1932,16 @@ fn wait_for_game_start(max_secs: u64) -> GameStartWait {
         match sample {
             Some(t) => {
                 missing = 0;
-                // Mid-game join (reconnect): start immediately, can't rewind.
+
                 if t >= 90.0 {
                     return GameStartWait::Started(t);
                 }
                 if !saw_below && t < TARGET_START {
                     saw_below = true;
                 }
-                // Normal ranked path: we saw the clock below 00:10 and it has now
-                // crossed it — start at the exact in-game second 10.
-                // Late-join path (never saw it below target): start now at t.
+
+
+
                 if t >= TARGET_START {
                     let start = if saw_below { TARGET_START } else { t };
                     audio_log(&format!(
@@ -1951,7 +1951,7 @@ fn wait_for_game_start(max_secs: u64) -> GameStartWait {
                 }
             }
             None => {
-                // A vanished window means the lobby was dodged/cancelled.
+
                 if find_lol_window_rect().is_none() {
                     missing += 1;
                     if missing >= 6 {
@@ -1967,10 +1967,10 @@ fn wait_for_game_start(max_secs: u64) -> GameStartWait {
     GameStartWait::Timeout
 }
 
-/// Single-shot query of the Live Client Data API gameTime. Used to resync
-/// the video-to-game offset right before the first frame is captured,
-/// closing the setup gap between wait_for_game_start() returning and the
-/// actual recording start.
+
+
+
+
 fn query_current_game_time() -> Option<f64> {
     let data: serde_json::Value = lcd_http()
         .get("https://127.0.0.1:2999/liveclientdata/gamestats")
@@ -2010,8 +2010,8 @@ fn pcwstr_to_string(p: windows::core::PCWSTR) -> String {
     String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(p.0, len) })
 }
 
-/// All active render endpoints, with the current default flagged. Used by the
-/// settings UI dropdown and to resolve a stored endpoint id at record time.
+
+
 unsafe fn list_render_endpoints() -> Result<Vec<(String, String, bool)>, String> {
     use windows::Win32::Media::Audio::{
         DEVICE_STATE_ACTIVE, IMMDeviceEnumerator, MMDeviceEnumerator, eConsole, eRender,
@@ -2051,14 +2051,14 @@ unsafe fn list_render_endpoints() -> Result<Vec<(String, String, bool)>, String>
     Ok(out)
 }
 
-/// VT_LPWSTR reader that avoids generated union field names.
-/// Layout must match PROPVARIANT on x64: vt(2) + wReserved(6) + union(16).
-/// For VT_LPWSTR the PWSTR pointer sits at the start of the union (offset 8).
+
+
+
 #[repr(C)]
 struct RawLpwstrVariant {
     vt: u16,
     reserved: [u16; 3],
-    pwsz: *mut u16, // offset 8 — matches the PROPVARIANT union start
+    pwsz: *mut u16,
 }
 const VT_LPWSTR_U16: u16 = 31;
 
@@ -2100,8 +2100,8 @@ fn device_friendly_name(
     }
 }
 
-/// Given a video path like `...\RiftHelper\vods\recording-XXX.mp4`, return
-/// the associated file path in the correct subdirectory.
+
+
 fn vod_sibling(video_path: &str, subdir: &str, ext: &str) -> std::path::PathBuf {
     let p = std::path::Path::new(video_path);
     let stem = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
@@ -2109,10 +2109,10 @@ fn vod_sibling(video_path: &str, subdir: &str, ext: &str) -> std::path::PathBuf 
     parent.join(subdir).join(format!("{}.{}", stem, ext))
 }
 
-/// Legacy layout (recordings before the v1.5.90 "organized folders" change):
-/// the mp4 sat directly in the recordings folder, with sibling
-/// `.thumb.jpg` / `.events.json` / `.ffmpeg.log` files next to it. Used as a
-/// fallback so old recordings keep their thumbnails/timeline after updates.
+
+
+
+
 fn vod_legacy_sibling(video_path: &str, ext: &str) -> std::path::PathBuf {
     let mut p = std::path::PathBuf::from(video_path);
     p.set_extension(ext);
@@ -2164,13 +2164,13 @@ struct VodFile {
     clips: Vec<RealizedClip>,
 }
 
-/// After OBS graphics-hook injection starts, a true-exclusive-fullscreen game
-/// can be kicked out of exclusive mode (seen as a minimize). Watch the game
-/// window for the first seconds of a recording and RESTORE it only if it is
-/// actually minimized. We deliberately do NOT drag an exclusive-fullscreen
-/// window back to the foreground on a timer — repeatedly pulling it up while
-/// the game-capture hook pushes it back down is exactly what produces the
-/// repeated black-flash / re-minimize loop.
+
+
+
+
+
+
+
 fn start_focus_watchdog(hwnd: isize) {
     if hwnd == 0 {
         return;
@@ -2200,9 +2200,9 @@ fn start_focus_watchdog(hwnd: isize) {
             unsafe {
                 let h = hwnd as HWND;
                 if IsIconic(h) != 0 {
-                    // The game is genuinely minimized: restore it once and stop
-                    // probing until the next poll — do not force foreground on
-                    // a timer, which would restart the exclusive-mode drop.
+
+
+
                     let gtid = GetWindowThreadProcessId(h, std::ptr::null_mut());
                     attach(gtid);
                     let _ = ShowWindow(h, SW_RESTORE);
@@ -2216,14 +2216,14 @@ fn start_focus_watchdog(hwnd: isize) {
     });
 }
 
-/// Paths derived from the recordings folder for one session. Shared by the OBS
-/// prepare step and the timeline/thumbnail workers started after `begin`.
+
+
 struct ObsPaths {
     output: String,
     events: String,
 }
 
-/// Build the OBS session config + derived output paths from user settings.
+
 fn build_obs_config(
     cfg: &serde_json::Value,
 ) -> Result<(obs_recorder::ObsRecordingConfig, ObsPaths), String> {
@@ -2258,8 +2258,8 @@ fn build_obs_config(
         .to_string_lossy()
         .to_string();
 
-    // Recording quality and FPS from user settings. "unlimited" captures at the
-    // game's own frame rate (no hook-side cap); the output stays at 60fps.
+
+
     let rec_fps_raw = cfg
         .get("recordingFps")
         .and_then(|v| v.as_str())
@@ -2277,7 +2277,7 @@ fn build_obs_config(
         "480p" => 480,
         "720p" => 720,
         "1080p" => 1080,
-        _ => 0, // 1440p / 4k: native resolution
+        _ => 0,
     };
 
     let audio_mode = match audio_mode_from_cfg(cfg) {
@@ -2299,7 +2299,7 @@ fn build_obs_config(
             1080 => 12000,
             720 => 6500,
             480 => 3500,
-            _ => 16000, // native (1440p/4k)
+            _ => 16000,
         },
         audio_bitrate: 192,
         audio_mode,
@@ -2326,8 +2326,8 @@ async fn start_recording(app: tauri::AppHandle) -> Result<String, String> {
 
     let cfg = read_config(&app);
 
-    // The in-game detection can fire during champ select, before the LoL
-    // window exists: poll for it instead of failing permanently.
+
+
     tauri::async_runtime::spawn_blocking(|| {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
         let mut rect = find_lol_window_rect();
@@ -2341,58 +2341,58 @@ async fn start_recording(app: tauri::AppHandle) -> Result<String, String> {
     .map_err(|e| e.to_string())?
     .ok_or_else(|| "League of Legends window not found".to_string())?;
 
-    // Build the OBS session config + derived paths once (used by prepare and
-    // by the workers started right after `begin`).
+
+
     let (obs_config, paths) = build_obs_config(&cfg)?;
 
-    // Start the focus watchdog BEFORE the OBS graphics-hook injection runs.
-    // Injecting the hook / grabbing the shared D3D11 texture can kick a
-    // true-exclusive-fullscreen game out of exclusive mode (seen as a
-    // minimize), so we watch and yank the game back while OBS sets up and
-    // for the first few seconds of the recording.
+
+
+
+
+
     start_focus_watchdog(find_lol_hwnd());
 
-    // Phase 1 — PREPARE: warm up the OBS engine (context/scene/sources/output)
-    // during the loading screen, while the in-game clock is still near 0, so
-    // the ≈1–2s OBS/hook setup cost does NOT count against the game clock.
+
+
+
     tauri::async_runtime::spawn_blocking(move || obs_recorder::prepare(obs_config))
         .await
         .map_err(|e| e.to_string())??;
 
-    // Wait for the in-game clock to reach ~00:08 (the loading screen is over
-    // by then), then fire `begin()`. Falls back to recording anyway if the
-    // Live Client Data API never comes up; aborts if the window disappears.
+
+
+
     let detected_start = match tauri::async_runtime::spawn_blocking(|| wait_for_game_start(420)).await {
         Ok(GameStartWait::Started(gt)) => gt,
         Ok(GameStartWait::WindowClosed) => {
             obs_recorder::discard_prepared();
             return Err("League of Legends window closed before the game started".to_string());
         }
-        _ => 0.0, // Timeout: start anyway, no gameTime info
+        _ => 0.0,
     };
 
-    // Phase 2 — BEGIN: with OBS already warm, starting the output lands within
-    // a frame or two of the target in-game second instead of 2s late.
+
+
     tauri::async_runtime::spawn_blocking(obs_recorder::begin)
         .await
         .map_err(|e| e.to_string())??;
 
-    // Resync: report the real in-game clock at the moment of the first frame
-    // so the timeline aligns with the actual video, closing any final gap.
+
+
     let game_start_time = query_current_game_time().unwrap_or(detected_start);
 
     OBS_ACTIVE.store(true, std::sync::atomic::Ordering::SeqCst);
     *OBS_OUTPUT.lock().map_err(|e| e.to_string())? = Some(paths.output.clone());
     *REC_GAME_START.lock().map_err(|e| e.to_string())? = Some(game_start_time);
-    // Refresh the hotkey clip length from config so the worker always uses it.
+
     {
         let d = read_config(&app).get("clipDuration").and_then(|v| v.as_i64()).unwrap_or(30);
         REC_CLIP_DURATION.store(normalize_clip_duration(d), std::sync::atomic::Ordering::SeqCst);
     }
 
-    // Timeline (LCD events) is captured live; the VOD thumbnail is extracted
-    // from the finalized mp4 at minute 2 in stop_recording (more reliable than
-    // live window grabs).
+
+
+
     start_event_capture(paths.events);
 
     let result = serde_json::json!({
@@ -2407,8 +2407,8 @@ async fn stop_recording(app: tauri::AppHandle) -> Result<Option<VodFile>, String
     stop_event_capture();
     REC_GAME_START.lock().map_err(|e| e.to_string())?.take();
 
-    // OBS engine: stop libobs and finalize the mp4 here (no ffmpeg child to
-    // reap). libobs runs on a blocking thread, so stop it off the runtime.
+
+
     if OBS_ACTIVE.swap(false, std::sync::atomic::Ordering::SeqCst) {
         let duration = tauri::async_runtime::spawn_blocking(|| obs_recorder::stop())
             .await
@@ -2429,12 +2429,12 @@ async fn stop_recording(app: tauri::AppHandle) -> Result<Option<VodFile>, String
             }
             Some(p)
         });
-        // Always derive the thumbnail from the finalized mp4 at minute 2.
-        // Guard the rec length so short/remake VODs don't read past their end.
-        // Extraction decodes the file from frame 0 to the target second, so it
-        // runs on a detached, serialized background thread: stop_recording must
-        // NOT block on it (that made the "game ended" flow lag for many seconds)
-        // and concurrent extractions would make the whole PC feel slow.
+
+
+
+
+
+
         if let Some(p) = valid_path {
             let at = if duration >= 130.0 { 120.0 } else { 2.0 };
             queue_vod_thumb(p.to_string(), at);
@@ -2446,15 +2446,15 @@ async fn stop_recording(app: tauri::AppHandle) -> Result<Option<VodFile>, String
         }));
     }
 
-    // No engine active: nothing to stop.
+
     Ok(None)
 }
 
-/// Always-regenerate the VOD thumbnail by extracting the frame at `at_sec`
-/// (minute 2 by default) from the finalized mp4 with Media Foundation. This
-/// replaces the old live window-grab (which failed whenever the game window
-/// wasn't accessible mid-match) and guarantees every VOD gets an in-game
-/// thumbnail. Returns the path on success.
+
+
+
+
+
 fn extract_vod_thumbnail(video_path: &str, at_sec: f64) -> Option<String> {
     let thumb_path = vod_sibling(video_path, "thumbnails", "thumb.jpg");
     let thumb_str = thumb_path.to_string_lossy().to_string();
@@ -2470,9 +2470,9 @@ fn extract_vod_thumbnail(video_path: &str, at_sec: f64) -> Option<String> {
     }
 }
 
-/// Extract a VOD thumbnail on a detached, serialized background thread so a
-/// list refresh / game end never blocks the UI and concurrent extractions
-/// can't saturate the CPU. Skips if a thumbnail already exists.
+
+
+
 fn queue_vod_thumb(video_path: String, at_sec: f64) {
     let _ = std::thread::Builder::new()
         .name("vod-thumb".into())
@@ -2480,7 +2480,7 @@ fn queue_vod_thumb(video_path: String, at_sec: f64) {
             if vod_sibling(&video_path, "thumbnails", "thumb.jpg").is_file() {
                 return;
             }
-            // Give the MP4 a moment to fully flush from the recorder.
+
             std::thread::sleep(std::time::Duration::from_millis(800));
             if vod_sibling(&video_path, "thumbnails", "thumb.jpg").is_file() {
                 return;
@@ -2492,26 +2492,26 @@ fn queue_vod_thumb(video_path: String, at_sec: f64) {
         });
 }
 
-/// Removes a VOD and all its associated files from disk (mp4, events.json,
-/// thumbnail, ffmpeg log). Called from the frontend when the user deletes a VOD.
+
+
 #[tauri::command]
 fn delete_vod(video_path: String) -> Result<(), String> {
     let base = std::path::Path::new(&video_path);
     let _ = std::fs::remove_file(base);
-    // Organized layout (v1.5.90+)
+
     let _ = std::fs::remove_file(vod_sibling(&video_path, "timeline", "events.json"));
     let _ = std::fs::remove_file(vod_sibling(&video_path, "thumbnails", "thumb.jpg"));
     let _ = std::fs::remove_file(vod_sibling(&video_path, "logs", "ffmpeg.log"));
-    // Legacy layout (pre-v1.5.90): siblings sat next to the video file.
+
     let _ = std::fs::remove_file(vod_legacy_sibling(&video_path, "events.json"));
     let _ = std::fs::remove_file(vod_legacy_sibling(&video_path, "thumb.jpg"));
     let _ = std::fs::remove_file(vod_legacy_sibling(&video_path, "ffmpeg.log"));
     Ok(())
 }
 
-/// Returns info about a VOD file so the frontend can decide whether to show
-/// the player or the placeholder.  `ok` is false when the file is missing,
-/// empty, or too small to contain valid video.
+
+
+
 #[tauri::command]
 fn verify_vod(video_path: String) -> Result<serde_json::Value, String> {
     let p = std::path::Path::new(&video_path);
@@ -2532,16 +2532,16 @@ fn verify_vod(video_path: String) -> Result<serde_json::Value, String> {
     }
 }
 
-/// Cheap WinAPI check used by the frontend watchdog to detect the end of a
-/// game the moment the "League of Legends (TM) Client" window disappears.
+
+
 #[tauri::command]
-/// True while the game window EXISTS — regardless of minimized / occluded /
-/// exclusive-fullscreen state.  Deliberately ignores visibility and rect:
-/// a minimized LoL reports GetWindowRect at (-32000,-32000) and DDA-style
-/// visibility checks fail, which made the recording watchdog think the game
-/// had ended and cut VODs mid-match whenever something stole foreground.
-/// The window is destroyed by Windows only when the game process exits,
-/// which is exactly the signal we want.
+
+
+
+
+
+
+
 fn is_lol_window_open() -> bool {
     use std::ffi::c_void;
     type HWND = *mut c_void;
@@ -2578,8 +2578,8 @@ fn is_lol_window_open() -> bool {
     result.lock().map(|g| *g).unwrap_or(false)
 }
 
-/// Returns the locally captured LCD events for a recording (instant
-/// timeline), or None when the capture file does not exist.
+
+
 #[tauri::command]
 fn read_vod_events(video_path: String) -> Option<String> {
     let p = vod_sibling(&video_path, "timeline", "events.json");
@@ -2589,7 +2589,7 @@ fn read_vod_events(video_path: String) -> Option<String> {
             return Some(s);
         }
     }
-    // Legacy layout: events file sat next to the video.
+
     let legacy = vod_legacy_sibling(&video_path, "events.json");
     if let Ok(s) = std::fs::read_to_string(&legacy) {
         let t = s.trim();
@@ -2600,22 +2600,22 @@ fn read_vod_events(video_path: String) -> Option<String> {
     None
 }
 
-/// Raw "gameMode\tgameType" of the last recorded game (from the LCD API).
-/// Practice/custom games never appear in Riot's Match-V5 index, so the
-/// frontend uses this to skip the pending-resolution flow for them.
+
+
+
 #[tauri::command]
 fn get_last_game_mode() -> Option<String> {
     LAST_GAME_MODE.lock().ok()?.clone()
 }
 
-/// Path of the extracted thumbnail for a recording, when it already exists.
+
 #[tauri::command]
 fn get_vod_thumb(video_path: String) -> Option<String> {
     let p = vod_sibling(&video_path, "thumbnails", "thumb.jpg");
     if p.is_file() {
         return Some(p.to_string_lossy().to_string());
     }
-    // Legacy layout: thumb sat next to the video file.
+
     let legacy = vod_legacy_sibling(&video_path, "thumb.jpg");
     if legacy.is_file() {
         Some(legacy.to_string_lossy().to_string())
@@ -2624,19 +2624,19 @@ fn get_vod_thumb(video_path: String) -> Option<String> {
     }
 }
 
-/// Ensure a VOD has a thumbnail: reuse an existing one (organized or legacy
-/// layout), otherwise extract a frame from the mp4 at minute 2. Called by the
-/// frontend when a recording shows no thumbnail, so VODs recorded before this
-/// feature get repaired automatically.
+
+
+
+
 #[tauri::command]
 async fn ensure_vod_thumb(video_path: String) -> Option<String> {
     if let Some(thumb) = get_vod_thumb(video_path.clone()) {
         return Some(thumb);
     }
     tauri::async_runtime::spawn_blocking(move || {
-        // Serialize extractions: multiple concurrent calls each decode the
-        // video from frame 0, which pegs the CPU. Re-check existence in case
-        // another caller finished while we waited for the lock.
+
+
+
         let _g = THUMB_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         if get_vod_thumb(video_path.clone()).is_some() {
             return None;
@@ -2653,13 +2653,13 @@ async fn is_recording() -> Result<bool, String> {
     Ok(OBS_ACTIVE.load(std::sync::atomic::Ordering::SeqCst))
 }
 
-/* ── Overlay window control ────────────────────────────────────────────────
-   The in-game "Recording" card is DISABLED: showing a topmost webview window
-   over a true-exclusive-fullscreen League client kicks it out of exclusive
-   mode, which (combined with the focus watchdog) produced the repeated
-   minimize / black-flash at recording start. show/hide_overlay are no-ops
-   now; the recording state is shown only in the main app window.
-   ------------------------------------------------------------------------ */
+
+
+
+
+
+
+
 fn overlay_hwnd(app: &tauri::AppHandle) -> Option<isize> {
     use tauri::Manager;
     if let Some(win) = app.get_webview_window("overlay") {
@@ -2674,11 +2674,11 @@ fn overlay_hwnd(app: &tauri::AppHandle) -> Option<isize> {
     }
 }
 
-/// Idempotent: strip any ability to take focus, even when clicked.
-/// WS_EX_TRANSPARENT makes the window completely click-through (mouse
-/// events pass to whatever is behind it).  WS_EX_LAYERED is required
-/// for TRANSPARENT to work and is already set by Tauri's transparent
-/// window flag.
+
+
+
+
+
 unsafe fn apply_overlay_noactivate(hwnd: isize) {
     use std::ffi::c_void;
     type HWND = *mut c_void;
@@ -2697,20 +2697,20 @@ unsafe fn apply_overlay_noactivate(hwnd: isize) {
 
 #[tauri::command]
 async fn show_overlay(_app: tauri::AppHandle, _lang: String) -> Result<(), String> {
-    // No-op: the in-game recording card is disabled so it never kicks the game
-    // out of exclusive fullscreen (see block comment above).
+
+
     Ok(())
 }
 
 #[tauri::command]
 async fn hide_overlay(_app: tauri::AppHandle) -> Result<(), String> {
-    // No-op: see show_overlay.
+
     Ok(())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
-/// Is this process running with administrator privileges? OBS game capture
-/// needs this to open the Vanguard-protected League of Legends process.
+
+
 fn is_elevated() -> bool {
     unsafe {
         use windows::Win32::UI::Shell::IsUserAnAdmin;
@@ -2718,9 +2718,9 @@ fn is_elevated() -> bool {
     }
 }
 
-/// Relaunch this executable elevated (UAC) via ShellExecuteW "runas".
-/// Returns true if a new elevated instance was launched; the caller should
-/// then exit this (non-elevated) instance.
+
+
+
 fn relaunch_elevated() -> bool {
     unsafe {
         use windows::Win32::UI::Shell::ShellExecuteW;
@@ -2742,8 +2742,8 @@ fn relaunch_elevated() -> bool {
     }
 }
 
-/// True when the user has enabled the OBS capture engine (reads config JSON
-/// directly from disk so it works before the Tauri AppHandle exists).
+
+
 fn obs_capture_enabled() -> bool {
     let path = std::env::var_os("APPDATA")
         .map(std::path::PathBuf::from)
@@ -2756,12 +2756,12 @@ fn obs_capture_enabled() -> bool {
         .unwrap_or(true)
 }
 
-/// Prepare the process to run the OBS capture engine:
-///  1. Relaunch elevated (UAC) so game capture can open LoL.
-///  2. Ensure the OBS binaries are installed next to the exe (downloads on
-///     first run and, if a stale libobs dll is loaded, relaunches again).
-/// Only runs when the user enabled OBS capture (`useObsCapture`), and is
-/// skipped entirely during development via `RIFTHELPER_NO_ELEVATE=1`.
+
+
+
+
+
+
 fn ensure_obs_runtime() {
     if !obs_capture_enabled() {
         return;
@@ -2772,13 +2772,13 @@ fn ensure_obs_runtime() {
         }
     }
 
-    // Bootstrap libobs binaries (idempotent; `Restart` means a fresh libobs
-    // dll landed on disk and this process must relaunch once to pick it up).
+
+
     let rt = tokio::runtime::Runtime::new();
     if let Ok(rt) = rt {
         match rt.block_on(obs_recorder::ensure_obs()) {
             Ok(true) => {
-                // A fresh libobs dll was installed; relaunch once to load it.
+
                 if relaunch_elevated() {
                     std::process::exit(0);
                 }
@@ -2866,8 +2866,8 @@ pub fn run() {
 
             let window = app.get_webview_window("main").unwrap();
 
-            // Overlay is born parked offscreen; make it permanently
-            // unfocusable so it can never steal foreground from the game.
+
+
             if let Some(oh) = overlay_hwnd(&app.handle()) {
                 unsafe { apply_overlay_noactivate(oh) };
             }
@@ -2888,8 +2888,8 @@ pub fn run() {
                 }
             }
 
-            // Seed the clip hotkey + duration and start the global hotkey
-            // worker. Autostart may launch us with `--minimized`.
+
+
             {
                 let cfg = read_config(&app.handle());
                 let hk = cfg.get("clipHotkey").and_then(|v| v.as_str()).unwrap_or("F9").to_string();

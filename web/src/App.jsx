@@ -108,10 +108,10 @@ export default function App() {
   const autoRecordRef = useRef(null)
   const wasInGameRef = useRef(null)
   const finalizedAtRef = useRef(0)
-  /* Latest match id known BEFORE the current game started — used to reject
-     stale /check results that still point at the previous game */
+
+
   const preGameMatchIdRef = useRef('')
-  const gameTimeOffsetRef = useRef(0) // gameTime at recording start (for timeline alignment)
+  const gameTimeOffsetRef = useRef(0)
   const sentinelRef = useRef(null)
   const latestMatchRef = useRef(null)
   const busyRef = useRef(false)
@@ -268,7 +268,7 @@ export default function App() {
     let wasInGameLocal = null
     let consecutiveNotInGame = 0
 
-    /* Shared end-of-game flow: stop recording, save the VOD entry, backfill stats */
+
     const finalizeRecording = async () => {
       consecutiveNotInGame = 0
       wasInGameRef.current = false
@@ -285,9 +285,9 @@ export default function App() {
       let realDuration = 0
       let realizedClips = []
       if (recordingActiveRef.current) {
-        /* Backend returns { path, duration, clips } — duration is the exact
-           file length probed with ffprobe, immune to start/stop wall-clock
-           drift; clips are the hotkey-triggered highlight cuts. */
+
+
+
         try {
           const r = await stopRecordingTauri()
           if (r && typeof r === 'object') {
@@ -300,21 +300,21 @@ export default function App() {
         } catch {}
         recordingActiveRef.current = false
       }
-      /* Nothing was actually captured (backend never started): don't save
-         a ghost pending entry for an aborted attempt */
+
+
       if (!videoPath) return
-      /* Discard very short recordings (< 10s): these are ghost VODs caused by
-         the recording starting and immediately being finalized (e.g. window
-         detection race or audio setup delay). */
+
+
+
       if ((realDuration || duration) < 10) return
       const gd = recordingGameDataRef.current || {}
       const preGameId = preGameMatchIdRef.current || ''
 
-      /* Practice tool and custom games never appear in Riot's Match-V5
-         index: creating them as "pending" would poll forever and risk
-         binding some unrelated future match. Detect the mode from the
-         LCD capture AND from the live-game queue ID (belt + suspenders)
-         and mark those VODs as final from the start. */
+
+
+
+
+
       let gameModeRaw = ''
       try { gameModeRaw = (await getLastGameMode()) || '' } catch {}
       const queue = gd.queue || ''
@@ -322,7 +322,7 @@ export default function App() {
       const unindexed = /practice|custom/i.test(gameModeRaw)
         || /practice|custom/i.test(String(gd.game?.mode || gd.game?.gameMode || ''))
         || queueNum === 3100
-      /* Champion snapshot from the live-game data captured at record time */
+
       let champion = ''
       let championIcon = ''
       let role = ''
@@ -339,10 +339,10 @@ export default function App() {
         }
       }
 
-      /* Riot takes 1–5 min to index a finished match, so the latest-match
-         endpoint still returns the PREVIOUS game right after the end. The VOD
-         is saved immediately as "pending" and patched with real data by
-         retryPendingMatches() as soon as Riot indexes it. */
+
+
+
+
       const vods = loadVodsRaw()
       const vodId = `vod-${Date.now()}`
       vods.unshift({
@@ -367,21 +367,21 @@ export default function App() {
         pendingMatch: !unindexed,
         pendingChampion: champion,
         pendingAt: Date.now(),
-        gameTimeOffset: gameTimeOffsetRef.current || 0, // gameTime at recording start for timeline alignment
+        gameTimeOffset: gameTimeOffsetRef.current || 0,
       })
       saveVodsRaw(vods)
 
-      /* Pre-cut this VOD's highlights right after the game ends so they are
-         already prepared when the user opens the Highlights tab (no slow cut
-         on click). Runs in the background and is a no-op when Auto highlights
-         are off or the VOD has no events. */
+
+
+
+
       const newVod = vods[0]
       if (newVod && hlAutoEnabled()) {
         preCutVodHighlights(newVod, lang || 'es').catch(() => {})
       }
 
-      /* Hotkey-triggered clips cut by the backend during this session: append
-         them to the clips library so they show up in the Clips tab. */
+
+
       if (realizedClips.length) {
         try {
           const existing = JSON.parse(localStorage.getItem('rh-clips') || '[]')
@@ -404,16 +404,16 @@ export default function App() {
         } catch {}
       }
 
-      /* "Focus after game": bring the app to the foreground on match end. */
+
       if (isTauri()) {
         try {
           if (await getFocusAfterGame()) focusWindow()
         } catch {}
       }
 
-      /* Immediate attempt (sometimes Riot indexes fast), then background
-         retries for ~5 min. preGameId rejects stale results pointing at the
-         game BEFORE this one. */
+
+
+
       retryPendingMatches(profile.summoner, [preGameId]).catch(() => {})
       let attempts = 0
       const tick = async () => {
@@ -465,8 +465,8 @@ export default function App() {
               recordingStartRef.current = Date.now()
               setIsRecording(true)
               recordingActiveRef.current = true
-              /* On failure every ref must be cleared, otherwise the next poll
-                 finalizes this aborted attempt as a zero-length ghost VOD */
+
+
               const abort = () => {
                 recordingActiveRef.current = false
                 recordingStartRef.current = null
@@ -475,7 +475,7 @@ export default function App() {
               }
               startRecordingTauri().then(result => {
                 if (!result || !result.path) { abort(); return }
-                // Store gameTime for timeline alignment with video
+
                 gameTimeOffsetRef.current = result.gameTime || 0
               }).catch(abort)
             }
@@ -484,8 +484,8 @@ export default function App() {
         }
         if (!inGame && wasInGameRef.current === true) {
           consecutiveNotInGame += 1
-          /* 3 misses = 45s: a spurious live-game hiccup must never cut a
-             recording mid-match; real game ends stay false for good */
+
+
           if (consecutiveNotInGame >= 3) {
             await finalizeRecording()
           }
@@ -498,11 +498,11 @@ export default function App() {
     poll()
     const id = setInterval(poll, 15000)
 
-    /* Fast watchdog while recording: the backend reports whether the game
-       window still EXISTS (minimized/occluded counts as open — v1.5.84).
-       Require ~15s of continuous absence so a focus steal or minimize can
-       never finalize the recording; a real game end destroys the window
-       immediately, so detection stays fast. */
+
+
+
+
+
     let wdMisses = 0
     const wd = setInterval(async () => {
       if (!recordingActiveRef.current || !recordingStartRef.current || !wasInGameRef.current) {
@@ -525,8 +525,8 @@ export default function App() {
 
   useEffect(() => {
     if (!profile) return
-    /* Resume pending VODs (app may have been closed before Riot indexed the
-       match): patch them with real data every 25s while any remain pending. */
+
+
     const id = setInterval(() => {
       if (loadVodsRaw().some(v => v.pendingMatch)) {
         retryPendingMatches(profile.summoner).catch(() => {})

@@ -7,7 +7,13 @@ export const SPELLS = [
   { id: 'chogathQ', name: "Cho’Gath Q", color: '#c4f15b', kind: 'rupture' },
 ]
 
-const W = 1000, H = 560, WORLD_W = 1000, WORLD_H = 560
+let W = 1000, H = 560
+const WORLD_W = 1000, WORLD_H = 560
+const pacing = [
+  [115, 5.8, 2.5], [135, 5.3, 2.35], [155, 4.8, 2.2], [180, 4.35, 2.05],
+  [210, 3.95, 1.9], [245, 3.55, 1.75], [285, 3.2, 1.6], [330, 2.85, 1.45],
+  [380, 2.5, 1.3], [435, 2.15, 1.15],
+]
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n))
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
 const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })
@@ -19,7 +25,7 @@ const segmentDistance = (p, a, b) => {
 
 export function newArena(level = 0) {
   const player = { x: WORLD_W / 2, y: WORLD_H / 2 }
-  return { player, target: { ...player }, level, lives: 3, elapsed: 0, spawn: 0.7, threats: [], dodged: 0, invulnerable: 0, click: null }
+  return { player, target: { ...player }, level, lives: 3, elapsed: 0, spawn: 1.5, threats: [], dodged: 0, invulnerable: 0, click: null }
 }
 
 export function camera(arena, fixedPlayer) {
@@ -30,7 +36,10 @@ export function camera(arena, fixedPlayer) {
 
 export function pointerTarget(arena, x, y, centered) {
   const cam = camera(arena, centered)
-  arena.target = { x: clamp(x + cam.x, 18, WORLD_W - 18), y: clamp(y + cam.y, 18, WORLD_H - 18) }
+  arena.target = {
+    x: clamp(x + cam.x, Math.max(18, cam.x + 18), Math.min(WORLD_W - 18, cam.x + W - 18)),
+    y: clamp(y + cam.y, Math.max(18, cam.y + 18), Math.min(WORLD_H - 18, cam.y + H - 18)),
+  }
   arena.click = { ...arena.target, age: 0 }
 }
 
@@ -52,18 +61,17 @@ function spawnThreat(arena, settings) {
   const moving = spell.kind === 'line' || spell.kind === 'return'
   const start = moving ? origin : { x: p.x + dx * reach, y: p.y + dy * reach }
   const end = moving ? { x: p.x - dx * far, y: p.y - dy * far } : { x: p.x - dx * reach, y: p.y - dy * reach }
-  const level = arena.level
-  const speed = 230 + level * 37
-  const travel = distance(origin, p) / speed
+  const [speed, , warning] = pacing[arena.level] || pacing[0]
+  const travel = distance(origin, p) / (200 + arena.level * 22)
   const radius = spell.kind === 'fire' ? 82 : 68
   const threat = { ...spell, age: 0, start, end, origin, center: { ...p }, angle, speed, radius, hit: false }
   if (spell.kind === 'orb') {
     threat.travel = travel
-    threat.duration = travel + 1.05 - level * 0.07 + 0.24
+    threat.duration = travel + warning + 0.24
   } else if (spell.kind === 'beam') {
-    threat.duration = 1.45 - level * 0.10
+    threat.duration = warning + 0.22
   } else if (spell.kind === 'fire' || spell.kind === 'rupture') {
-    threat.duration = 1.35 - level * 0.08
+    threat.duration = warning + 0.23
   } else {
     threat.duration = distance(start, end) / speed * (spell.kind === 'return' ? 2 : 1)
   }
@@ -97,7 +105,7 @@ export function stepArena(arena, dt, settings, onSound) {
   if (arena.spawn <= 0) {
     spawnThreat(arena, settings)
     onSound(arena.threats[arena.threats.length - 1]?.id || 'cast')
-    arena.spawn = Math.max(0.65, 3.2 - arena.level * 0.48) * (0.85 + Math.random() * 0.3)
+    arena.spawn = (pacing[arena.level] || pacing[0])[1] * (0.95 + Math.random() * 0.1)
   }
   for (const t of arena.threats) {
     t.age += dt
@@ -156,20 +164,21 @@ export function drawArena(ctx, arena, settings) {
       ctx.globalAlpha = 0.9; ctx.lineWidth = 2
       ctx.setLineDash(t.age < t.duration - 0.22 ? [12, 8] : [])
       ctx.stroke(); ctx.setLineDash([])
+    } else if (t.kind === 'orb' && t.age < t.travel) {
+      const q = lerp(t.origin, t.center, t.age / t.travel)
+      ctx.shadowColor = t.color; ctx.shadowBlur = 18
+      ctx.beginPath(); ctx.arc(q.x, q.y, 12, 0, Math.PI * 2); ctx.fill()
     } else if (['orb', 'fire', 'rupture'].includes(t.kind)) {
       const active = t.age >= t.duration - 0.24
-      const charge = clamp(t.age / t.duration, 0, 1)
+      const charge = t.kind === 'orb'
+        ? clamp((t.age - t.travel) / (t.duration - t.travel - 0.24), 0, 1)
+        : clamp(t.age / t.duration, 0, 1)
       ctx.globalAlpha = active ? 0.72 : 0.17
       ctx.beginPath(); ctx.arc(t.center.x, t.center.y, t.radius, 0, Math.PI * 2); ctx.fill()
       ctx.globalAlpha = 0.9; ctx.lineWidth = 2
       ctx.beginPath(); ctx.arc(t.center.x, t.center.y, t.radius, 0, Math.PI * 2); ctx.stroke()
       ctx.lineWidth = 3
       ctx.beginPath(); ctx.arc(t.center.x, t.center.y, t.radius * charge, 0, Math.PI * 2); ctx.stroke()
-      if (t.kind === 'orb' && t.age < t.travel) {
-        const q = lerp(t.origin, t.center, t.age / t.travel)
-        ctx.shadowColor = t.color; ctx.shadowBlur = 18
-        ctx.beginPath(); ctx.arc(q.x, q.y, 12, 0, Math.PI * 2); ctx.fill()
-      }
     } else {
       const q = projectile(t)
       ctx.shadowColor = t.color; ctx.shadowBlur = 14
@@ -193,3 +202,16 @@ export function drawArena(ctx, arena, settings) {
 }
 
 export const ARENA_SIZE = { width: W, height: H }
+
+export function resizeArenaViewport(width, height, arena, centered) {
+  if (!width || !height) return
+  H = W * height / width
+  ARENA_SIZE.height = H
+  if (arena && !centered) {
+    const cam = camera(arena, false)
+    const minY = Math.max(18, cam.y + 18)
+    const maxY = Math.min(WORLD_H - 18, cam.y + H - 18)
+    arena.player.y = clamp(arena.player.y, minY, maxY)
+    arena.target.y = clamp(arena.target.y, minY, maxY)
+  }
+}

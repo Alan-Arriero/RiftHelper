@@ -37,17 +37,17 @@ export function buildTeamsFromMatch(match) {
   }
 }
 
-/* Finds the freshly-indexed match for a pending VOD. `excludeIds` rejects
-   matches known BEFORE the game started (stale /check results). */
+
+
 export async function retryPendingMatches(summoner, excludeIds = []) {
   const vods = loadVodsRaw()
   const pending = vods.filter(v => v.pendingMatch)
   if (!pending.length || !summoner) return pending.length
 
-  /* A match can only ever back ONE VOD: claim ids already used by resolved
-     VODs up-front, and add each new binding as it happens. Without this,
-     several stale pendings (crashed sessions) all bound the same recent
-     match, producing duplicate cards. */
+
+
+
+
   const claimed = new Set(
     vods.filter(v => !v.pendingMatch).map(v => v.matchId).filter(Boolean)
   )
@@ -55,10 +55,10 @@ export async function retryPendingMatches(summoner, excludeIds = []) {
 
   let fresh = null
   try {
-    /* Each poll only needs the most recent matches — one per pending VOD
-       (usually exactly 1) instead of a fixed batch of 5. This cuts the
-       Riot API cost of the aggressive polling window by ~3x while staying
-       correct when several recordings are pending at once. */
+
+
+
+
     const need = Math.min(Math.max(pending.length, 1), 5)
     const data = await fetchSummoner(summoner.name, summoner.tag, need, 0, true)
     fresh = data.matches || []
@@ -68,18 +68,18 @@ export async function retryPendingMatches(summoner, excludeIds = []) {
 
   let changed = false
   for (const vod of pending) {
-    /* Pendings older than 2h will almost never resolve cleanly (app crashed
-       mid-game, or a custom/practice game Riot never indexed): stop polling
-       instead of risking a wrong bind on some future match. */
+
+
+
     if (vod.pendingAt && now - vod.pendingAt > 2 * 60 * 60 * 1000) {
       vod.pendingMatch = false
       vod.bindFailed = true
       changed = true
       continue
     }
-    /* Practice / custom games never appear in Riot's Match-V5 index.
-       Belt-and-suspenders: even if the queue name wasn't set correctly
-       at creation time, refuse to bind these VODs to any match. */
+
+
+
     if (/practice|custom/i.test(String(vod.queue || ''))) {
       vod.pendingMatch = false
       changed = true
@@ -117,12 +117,12 @@ export async function retryPendingMatches(summoner, excludeIds = []) {
   return vods.filter(v => v.pendingMatch).length
 }
 
-/* One-time best-effort backfill: existing VODs recorded before role capture
-   (~v1.8.10) have an empty `role`. Re-fetch the summoner's recent matches and
-   patch `vod.role` from each match participant's team_position/lane/role.
-   ARAM and other cross-map modes report no position, so those stay empty and
-   are correctly excluded by the role filter. Cooldown prevents the caller's
-   25s poll loop from hammering the Riot API. */
+
+
+
+
+
+
 let lastRoleBackfill = 0
 
 export async function backfillVodRoles(summoner, { maxPages = 5, cooldownMs = 10 * 60 * 1000 } = {}) {

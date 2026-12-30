@@ -1,19 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
-import { ARENA_SIZE, SPELLS, drawArena, newArena, pointerTarget, stepArena } from './practiceEngine.js'
+import { ARENA_SIZE, SPELLS, drawArena, newArena, pointerTarget, resizeArenaViewport, stepArena } from './practiceEngine.js'
 import './practice.css'
 
-const defaults = { spells: SPELLS.map(s => s.id), centered: false, sound: true, volume: 35, speed: 260, ring: true, guides: false, performance: false }
+const ranks = [
+  ['iron', 'Iron', 'Hierro'], ['bronze', 'Bronze', 'Bronce'], ['silver', 'Silver', 'Plata'],
+  ['gold', 'Gold', 'Oro'], ['platinum', 'Platinum', 'Platino'], ['emerald', 'Emerald', 'Esmeralda'],
+  ['diamond', 'Diamond', 'Diamante'], ['master', 'Master', 'Maestro'],
+  ['grandmaster', 'Grandmaster', 'Gran Maestro'], ['challenger', 'Challenger', 'Challenger'],
+]
+const defaults = { spells: SPELLS.map(s => s.id), centered: false, sound: true, volume: 35, speed: 260, ring: true, guides: false, performance: false, autoScale: true }
 const read = (key, fallback) => {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback } catch { return fallback }
 }
 const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)) } catch {} }
-const levelLabel = n => (n / 2).toFixed(n % 2 ? 1 : 0)
+const rankName = (n, lang) => ranks[n]?.[lang === 'es' ? 2 : 1] || ranks[0][1]
 const words = {
   en: {
     eyebrow: 'TRAINING LAB', title: 'Practice arena', intro: 'Train your movement and reaction time against familiar skillshots.',
     start: 'Start training', resume: 'Resume', pause: 'Pause', restart: 'Restart', ready: 'Ready to train?', hint: 'Right-click in the arena to move. Avoid the indicators.',
     challenge: 'Challenge', free: 'Free practice', mode: 'Training mode', spells: 'Skillshots', spellHint: 'Choose which abilities can appear.',
-    level: 'Starting difficulty', unlocked: 'Unlock the next level every 30 seconds in Challenge.', locked: 'Locked',
+    level: 'Starting rank', unlocked: 'Unlock the next rank every 30 seconds with progression enabled.', locked: 'Locked',
+    autoScale: 'Increase difficulty over time', fixed: 'Difficulty stays at the selected rank.',
     options: 'Arena settings', centered: 'Follow player camera', sound: 'Sound effects', volume: 'Volume', speed: 'Movement speed',
     ring: 'Click indicator', guides: '45° movement guides', performance: 'Performance mode', lives: 'Lives', dodged: 'Dodged', time: 'Time',
     over: 'Training complete', lost: 'Out of lives. Your difficulty is saved for the next run.', restartHint: 'Start again',
@@ -23,7 +30,8 @@ const words = {
     eyebrow: 'LABORATORIO DE ENTRENAMIENTO', title: 'Arena de práctica', intro: 'Entrena el movimiento y tus reflejos con habilidades conocidas.',
     start: 'Empezar entrenamiento', resume: 'Continuar', pause: 'Pausar', restart: 'Reiniciar', ready: '¿Listo para entrenar?', hint: 'Haz clic derecho en la arena para moverte. Evita los indicadores.',
     challenge: 'Desafío', free: 'Práctica libre', mode: 'Modo de entrenamiento', spells: 'Habilidades', spellHint: 'Elige qué habilidades pueden aparecer.',
-    level: 'Dificultad inicial', unlocked: 'Desbloquea el siguiente nivel cada 30 segundos en Desafío.', locked: 'Bloqueado',
+    level: 'Rango inicial', unlocked: 'Desbloquea el siguiente rango cada 30 segundos con progresión activada.', locked: 'Bloqueado',
+    autoScale: 'Aumentar dificultad con el tiempo', fixed: 'La dificultad se mantiene en el rango elegido.',
     options: 'Ajustes de arena', centered: 'Cámara centrada en el jugador', sound: 'Efectos de sonido', volume: 'Volumen', speed: 'Velocidad de movimiento',
     ring: 'Indicador de clic', guides: 'Guías de movimiento a 45°', performance: 'Modo rendimiento', lives: 'Vidas', dodged: 'Evitadas', time: 'Tiempo',
     over: 'Entrenamiento terminado', lost: 'Sin vidas. Se guardó la dificultad para la próxima partida.', restartHint: 'Volver a empezar',
@@ -61,8 +69,10 @@ function makeAudio() {
 export default function Practice({ lang }) {
   const w = words[lang] || words.en
   const [settings, setSettings] = useState(() => ({ ...defaults, ...read('rh-practice-settings', {}) }))
-  const [unlocked, setUnlocked] = useState(() => Math.max(0, Math.min(10, Number(read('rh-practice-unlocked', 0)) || 0)))
-  const [level, setLevel] = useState(() => Math.max(0, Math.min(10, Number(read('rh-practice-resume', 0)) || 0, unlocked)))
+  const [unlocked, setUnlocked] = useState(() => Math.max(0, Math.min(9, Number(read('rh-practice-rank-unlocked', Math.floor(Number(read('rh-practice-unlocked', 0)) * 0.9))) || 0)))
+  const [level, setLevel] = useState(() => settings.autoScale
+    ? Math.max(0, Math.min(unlocked, Number(read('rh-practice-rank-resume', Math.floor(Number(read('rh-practice-resume', 0)) * 0.9))) || 0))
+    : Math.max(0, Math.min(9, Number(read('rh-practice-fixed-rank', 0)) || 0)))
   const [mode, setMode] = useState('challenge')
   const [phase, setPhase] = useState('ready')
   const [stats, setStats] = useState({ lives: 3, elapsed: 0, dodged: 0, level })
@@ -88,10 +98,18 @@ export default function Practice({ lang }) {
     const el = canvas.current
     const ctx = el.getContext('2d')
     let frame, last = 0, lastPaint = 0, lastUi = 0
-    const ratio = Math.min(window.devicePixelRatio || 1, 2)
-    el.width = ARENA_SIZE.width * ratio
-    el.height = ARENA_SIZE.height * ratio
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+    const resize = () => {
+      const rect = el.getBoundingClientRect()
+      if (!rect.width || !rect.height) return
+      resizeArenaViewport(rect.width, rect.height, arena.current, config.current.centered)
+      const ratio = Math.min(window.devicePixelRatio || 1, 2)
+      el.width = Math.round(ARENA_SIZE.width * ratio)
+      el.height = Math.round(ARENA_SIZE.height * ratio)
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+    }
+    const observer = new ResizeObserver(resize)
+    observer.observe(el)
+    resize()
     const tick = time => {
       const dt = last ? Math.min((time - last) / 1000, 0.05) : 0
       last = time
@@ -99,16 +117,16 @@ export default function Practice({ lang }) {
       if (phaseRef.current === 'running') {
         stepArena(a, dt, config.current, play)
         if (modeRef.current === 'challenge') {
-          const next = Math.min(10, Math.floor(a.elapsed / 30) + a.startLevel)
+          const next = config.current.autoScale ? Math.min(9, Math.floor(a.elapsed / 30) + a.startLevel) : a.level
           if (next > a.level) {
             a.level = next
             best.current = Math.max(best.current, next)
             setUnlocked(best.current)
-            save('rh-practice-unlocked', best.current)
-            save('rh-practice-resume', next)
+            save('rh-practice-rank-unlocked', best.current)
+            save('rh-practice-rank-resume', next)
           }
           if (a.lives <= 0) {
-            save('rh-practice-resume', a.level)
+            save(config.current.autoScale ? 'rh-practice-rank-resume' : 'rh-practice-fixed-rank', a.level)
             setLevel(a.level)
             phaseRef.current = 'over'
             setPhase('over')
@@ -144,6 +162,7 @@ export default function Practice({ lang }) {
     window.addEventListener('keydown', key)
     return () => {
       cancelAnimationFrame(frame)
+      observer.disconnect()
       window.removeEventListener('blur', pauseOnBlur)
       document.removeEventListener('visibilitychange', visibility)
       window.removeEventListener('keydown', key)
@@ -164,6 +183,22 @@ export default function Practice({ lang }) {
     phaseRef.current = 'ready'; setPhase('ready')
   }
   const change = (key, value) => setSettings(s => ({ ...s, [key]: value }))
+  const selectProgression = value => {
+    change('autoScale', value)
+    const next = value ? Math.min(level, unlocked) : level
+    setLevel(next)
+    arena.current = newArena(next)
+    phaseRef.current = 'ready'; setPhase('ready')
+    if (!value) save('rh-practice-fixed-rank', next)
+  }
+  const selectMode = value => {
+    const next = value === 'challenge' && settings.autoScale
+      ? Math.min(level, unlocked)
+      : Math.max(0, Math.min(9, Number(read('rh-practice-fixed-rank', level)) || 0))
+    setMode(value); setLevel(next)
+    arena.current = newArena(next)
+    phaseRef.current = 'ready'; setPhase('ready')
+  }
   const toggleSpell = id => change('spells', settings.spells.includes(id) ? settings.spells.filter(s => s !== id) : [...settings.spells, id])
   const move = e => {
     if (e.button !== 2 && e.pointerType !== 'touch') return
@@ -182,7 +217,7 @@ export default function Practice({ lang }) {
           <div><small>{w.lives}</small><strong className="practice-hearts">{mode === 'free' ? '∞' : '♥'.repeat(stats.lives) + '♡'.repeat(Math.max(0, 3 - stats.lives))}</strong></div>
           <div><small>{w.time}</small><strong>{Math.floor(stats.elapsed / 60)}:{String(Math.floor(stats.elapsed % 60)).padStart(2, '0')}</strong></div>
           <div><small>{w.dodged}</small><strong>{stats.dodged}</strong></div>
-          <div><small>{w.level}</small><strong>★ {levelLabel(stats.level)}</strong></div>
+          <div><small>{w.level}</small><strong className="practice-current-rank"><img src={'/ranks/' + ranks[stats.level][0] + '.png'} alt="" />{rankName(stats.level, lang)}</strong></div>
         </div>
         <div className="practice-arena">
           <canvas ref={canvas} aria-label={w.hint} onPointerDown={move} onContextMenu={e => e.preventDefault()} />
@@ -195,23 +230,38 @@ export default function Practice({ lang }) {
           </div>}
         </div>
         <div className="practice-controls">
-          <span>{stats.level < 10 && mode === 'challenge' ? w.next + ' ' + Math.max(0, 30 - Math.floor(stats.elapsed % 30)) + 's' : mode === 'challenge' ? w.max : w.free}</span>
+          <span>{mode === 'free' ? w.free : !settings.autoScale ? w.fixed : stats.level < 9 ? w.next + ' ' + Math.max(0, 30 - Math.floor(stats.elapsed % 30)) + 's' : w.max}</span>
           {phase === 'running' && <button onClick={() => { phaseRef.current = 'paused'; setPhase('paused') }}>{w.pause}</button>}
           <button onClick={reset}>{w.restart}</button>
         </div>
       </div>
       <aside className="practice-settings">
+        <section>
         <h2>{w.mode}</h2>
-        <div className="practice-segments">{[['challenge', w.challenge], ['free', w.free]].map(([id, label]) => <button key={id} disabled={phase === 'running' || phase === 'paused'} className={mode === id ? 'selected' : ''} onClick={() => { setMode(id); reset() }}>{label}</button>)}</div>
+        <div className="practice-segments">{[['challenge', w.challenge], ['free', w.free]].map(([id, label]) => <button key={id} disabled={phase === 'running' || phase === 'paused'} className={mode === id ? 'selected' : ''} onClick={() => selectMode(id)}>{label}</button>)}</div>
+        </section>
+        <section>
         <h2>{w.spells}</h2><p>{w.spellHint}</p>
         <div className="practice-spells">{SPELLS.map(s => <button key={s.id} className={settings.spells.includes(s.id) ? 'selected' : ''} aria-pressed={settings.spells.includes(s.id)} onClick={() => toggleSpell(s.id)}><i style={{ background: s.color }} />{s.name}<span>{settings.spells.includes(s.id) ? '✓' : '+'}</span></button>)}</div>
         {!settings.spells.length && <p role="alert">{w.allOff}</p>}
-        <h2>{w.level}</h2><p>{w.unlocked}</p>
-        <div className="practice-levels">{Array.from({ length: 11 }, (_, n) => <button key={n} disabled={n > unlocked || phase === 'running' || phase === 'paused'} title={n > unlocked ? w.locked : '★ ' + levelLabel(n)} className={level === n ? 'selected' : ''} onClick={() => { setLevel(n); arena.current = newArena(n); setPhase('ready'); save('rh-practice-resume', n) }}>{levelLabel(n)} ★</button>)}</div>
+        </section>
+        <section>
+        <h2>{w.level}</h2><p>{settings.autoScale && mode === 'challenge' ? w.unlocked : w.fixed}</p>
+        <label className="practice-toggle"><span>{w.autoScale}</span><input type="checkbox" checked={settings.autoScale} disabled={phase === 'running' || phase === 'paused' || mode === 'free'} onChange={e => selectProgression(e.target.checked)} /></label>
+        <div className="practice-levels">{ranks.map(([id], n) => {
+          const locked = settings.autoScale && mode === 'challenge' && n > unlocked
+          return <button key={id} disabled={locked || phase === 'running' || phase === 'paused'} title={locked ? w.locked : rankName(n, lang)} aria-pressed={level === n} className={level === n ? 'selected' : ''} onClick={() => {
+            setLevel(n); arena.current = newArena(n); phaseRef.current = 'ready'; setPhase('ready')
+            save(settings.autoScale && mode === 'challenge' ? 'rh-practice-rank-resume' : 'rh-practice-fixed-rank', n)
+          }}><img src={'/ranks/' + id + '.png'} alt="" /><span>{rankName(n, lang)}</span></button>
+        })}</div>
+        </section>
+        <section>
         <h2>{w.options}</h2>
         {toggles.map(([key, label]) => <label className="practice-toggle" key={key}><span>{label}</span><input type="checkbox" checked={settings[key]} onChange={e => change(key, e.target.checked)} /></label>)}
         <label className="practice-range"><span>{w.volume} <b>{settings.volume}%</b></span><input type="range" min="0" max="100" value={settings.volume} onChange={e => change('volume', +e.target.value)} /></label>
         <label className="practice-range"><span>{w.speed} <b>{settings.speed}</b></span><input type="range" min="160" max="450" step="10" value={settings.speed} onChange={e => change('speed', +e.target.value)} /></label>
+        </section>
       </aside>
     </div>
   </section>
