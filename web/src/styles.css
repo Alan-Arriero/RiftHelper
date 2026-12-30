@@ -11378,3 +11378,62 @@ body.sidebar-expanded .vod-player-view {
     max-width: none;
   }
 }
+
+.profile-main > .profile-header,
+.profile-main > .profile-tabs,
+.profile-main > .match-list,
+.profile-main > .mastery {
+  width: min(100%, 1120px);
+  max-width: none;
+  margin-inline: auto;
+  box-sizing: border-box;
+}
+
+.profile-main > .profile-tabs {
+  justify-content: flex-start;
+  margin-bottom: 14px;
+}
+
+.match.open .match-body {
+  max-height: none;
+}
+
+.teams-table-scroll {
+  display: grid;
+  grid-template-columns: minmax(870px, 1fr);
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-gutter: auto;
+}
+
+.teams-table-scroll .team-panel {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  box-sizing: border-box;
+}
+
+.teams-table-scroll .ghead,
+.teams-table-scroll .grow {
+  grid-template-columns: 38px 22px 22px minmax(95px, 1.2fr) 48px 68px minmax(78px, .9fr) 50px 34px 44px 108px minmax(125px, 1fr);
+  gap: 6px;
+  box-sizing: border-box;
+}
+
+.teams-table-scroll .g-pname {
+  max-width: 100%;
+}
+
+.teams-table-scroll .g-accolade-cell {
+  min-width: 0;
+}
+
+.teams-table-scroll .accolade-badge {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
