@@ -11,22 +11,52 @@ export default function UpdateNotice({ lang }) {
   const [progress, setProgress] = useState(0)
   const [knownSize, setKnownSize] = useState(false)
   const running = useRef(false)
+  const pending = useRef(null)
   const words = copy[lang] || copy.en
 
   useEffect(() => {
     let active = true
+    let checking = false
     const checkVersion = async () => {
+      if (checking || running.current) return
+      checking = true
       try {
         const { check } = await import('@tauri-apps/plugin-updater')
-        const available = await check()
-        if (active && available) setUpdate(available)
+        const available = await check({ timeout: 20000 })
+        if (!active || running.current || available?.version === pending.current?.version) {
+          await available?.close().catch(() => {})
+          return
+        }
+        if (available) {
+          const previous = pending.current
+          pending.current = available
+          setUpdate(available)
+          await previous?.close().catch(() => {})
+        }
       } catch (error) {
         console.warn('RiftHelper update check unavailable:', error)
+      } finally {
+        checking = false
       }
     }
     checkVersion()
-    return () => { active = false }
+    const timer = window.setInterval(checkVersion, 5 * 60 * 1000)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+      const current = pending.current
+      pending.current = null
+      current?.close().catch(() => {})
+    }
   }, [])
+
+  const later = () => {
+    const current = pending.current
+    pending.current = null
+    setUpdate(null)
+    setPhase('idle')
+    current?.close().catch(() => {})
+  }
 
   const install = async () => {
     if (!update || running.current) return
@@ -37,7 +67,18 @@ export default function UpdateNotice({ lang }) {
     let total = 0
     let downloaded = 0
     try {
-      await update.downloadAndInstall(event => {
+      const { check } = await import('@tauri-apps/plugin-updater')
+      const latest = await check({ timeout: 20000 })
+      if (!latest) {
+        later()
+        running.current = false
+        return
+      }
+      const previous = pending.current
+      pending.current = latest
+      setUpdate(latest)
+      await previous?.close().catch(() => {})
+      await latest.downloadAndInstall(event => {
         if (event.event === 'Started') {
           total = event.data.contentLength || 0
           setKnownSize(total > 0)
@@ -76,7 +117,7 @@ export default function UpdateNotice({ lang }) {
         </div>}
         {phase === 'error' && <p className="update-error" role="alert">{words.error}</p>}
         {!busy && <div className="update-actions">
-          <button type="button" onClick={() => setUpdate(null)}>{words.later}</button>
+          <button type="button" onClick={later}>{words.later}</button>
           <button type="button" className="update-primary" onClick={install}>{phase === 'error' ? words.retry : words.update}</button>
         </div>}
       </section>

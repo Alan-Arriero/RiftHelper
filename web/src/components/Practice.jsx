@@ -24,7 +24,7 @@ const words = {
     options: 'Arena settings', centered: 'Follow player camera', sound: 'Sound effects', volume: 'Volume', speed: 'Movement speed',
     ring: 'Click indicator', guides: '45° movement guides', performance: 'Performance mode', lives: 'Lives', dodged: 'Dodged', time: 'Time',
     over: 'Training complete', lost: 'Out of lives. Your difficulty is saved for the next run.', restartHint: 'Start again',
-    next: 'Next level in', max: 'Maximum difficulty', allOff: 'Select at least one skillshot.', paused: 'Paused',
+    next: 'Next rank', max: 'Maximum difficulty', allOff: 'Select at least one skillshot.', paused: 'Paused',
   },
   es: {
     eyebrow: 'LABORATORIO DE ENTRENAMIENTO', title: 'Arena de práctica', intro: 'Entrena el movimiento y tus reflejos con habilidades conocidas.',
@@ -35,7 +35,7 @@ const words = {
     options: 'Ajustes de arena', centered: 'Cámara centrada en el jugador', sound: 'Efectos de sonido', volume: 'Volumen', speed: 'Velocidad de movimiento',
     ring: 'Indicador de clic', guides: 'Guías de movimiento a 45°', performance: 'Modo rendimiento', lives: 'Vidas', dodged: 'Evitadas', time: 'Tiempo',
     over: 'Entrenamiento terminado', lost: 'Sin vidas. Se guardó la dificultad para la próxima partida.', restartHint: 'Volver a empezar',
-    next: 'Siguiente nivel en', max: 'Dificultad máxima', allOff: 'Selecciona al menos una habilidad.', paused: 'En pausa',
+    next: 'Siguiente rango', max: 'Dificultad máxima', allOff: 'Selecciona al menos una habilidad.', paused: 'En pausa',
   },
 }
 
@@ -209,6 +209,7 @@ export default function Practice({ lang }) {
     play('click')
   }
   const toggles = [['centered', w.centered], ['sound', w.sound], ['ring', w.ring], ['guides', w.guides], ['performance', w.performance]]
+  const progress = stats.level >= 9 ? 100 : Math.min(100, Math.floor((stats.elapsed % 30) / 30 * 100))
   return <section className="practice-page">
     <header className="practice-heading"><span>{w.eyebrow}</span><h1>{w.title}</h1><p>{w.intro}</p></header>
     <div className="practice-layout">
@@ -230,7 +231,12 @@ export default function Practice({ lang }) {
           </div>}
         </div>
         <div className="practice-controls">
-          <span>{mode === 'free' ? w.free : !settings.autoScale ? w.fixed : stats.level < 9 ? w.next + ' ' + Math.max(0, 30 - Math.floor(stats.elapsed % 30)) + 's' : w.max}</span>
+          {mode === 'challenge' && settings.autoScale
+            ? <div className="practice-progress">
+                <div><span>{stats.level < 9 ? w.next + ' · ' + rankName(stats.level + 1, lang) : w.max}</span><b>{progress}%</b></div>
+                <div className="practice-progress-track" role="progressbar" aria-label={w.next} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}><i style={{ width: progress + '%' }} /></div>
+              </div>
+            : <span className="practice-control-label">{mode === 'free' ? w.free : w.fixed}</span>}
           {phase === 'running' && <button onClick={() => { phaseRef.current = 'paused'; setPhase('paused') }}>{w.pause}</button>}
           <button onClick={reset}>{w.restart}</button>
         </div>

@@ -21,7 +21,12 @@
 .practice-page button:disabled { opacity: .43; cursor: not-allowed; }
 .practice-overlay-card button { background: linear-gradient(110deg, #32d7eb, #a899ff); color: #101729; border: 0; }
 .practice-controls { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 13px 18px; }
-.practice-controls > span { margin-right: auto; }
+.practice-control-label, .practice-progress { margin-right: auto; }
+.practice-progress { width: min(420px, 60%); }
+.practice-progress > div:first-child { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 11px; font-weight: 700; margin-bottom: 5px; }
+.practice-progress b { color: var(--cyan); }
+.practice-progress-track { height: 7px; background: var(--hover); border: 1px solid var(--border); border-radius: 20px; overflow: hidden; }
+.practice-progress-track i { display: block; height: 100%; background: linear-gradient(90deg, var(--cyan), var(--violet)); border-radius: inherit; transition: width .2s linear; }
 .practice-settings { padding: 18px; overflow: visible; display: grid; grid-template-columns: minmax(130px, .8fr) minmax(170px, 1fr) minmax(290px, 1.6fr) minmax(170px, 1fr); gap: 20px; align-items: start; }
 .practice-settings > section { min-width: 0; }
 .practice-settings h2 { font-size: 14px; margin: 20px 0 7px; }

@@ -14,6 +14,7 @@ const pacing = [
   [210, 3.95, 1.9], [245, 3.55, 1.75], [285, 3.2, 1.6], [330, 2.85, 1.45],
   [380, 2.5, 1.3], [435, 2.15, 1.15],
 ]
+const predictionChance = [0, 0.08, 0.16, 0.24, 0.34, 0.44, 0.54, 0.64, 0.74, 0.84]
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n))
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
 const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })
@@ -43,28 +44,52 @@ export function pointerTarget(arena, x, y, centered) {
   arena.click = { ...arena.target, age: 0 }
 }
 
+export function predictPosition(arena, seconds, speed, cam) {
+  const p = arena.player, target = arena.target
+  const d = distance(p, target)
+  const point = d > 0 ? lerp(p, target, Math.min(1, speed * seconds / d)) : { ...p }
+  return {
+    x: clamp(point.x, Math.max(18, cam.x + 18), Math.min(WORLD_W - 18, cam.x + W - 18)),
+    y: clamp(point.y, Math.max(18, cam.y + 18), Math.min(WORLD_H - 18, cam.y + H - 18)),
+  }
+}
+
+function edgeDistance(p, dx, dy, cam) {
+  const x = dx > 0 ? (cam.x + W - p.x) / dx : dx < 0 ? (cam.x - p.x) / dx : Infinity
+  const y = dy > 0 ? (cam.y + H - p.y) / dy : dy < 0 ? (cam.y - p.y) / dy : Infinity
+  return Math.max(0, Math.min(x, y)) + 35
+}
+
 function spawnThreat(arena, settings) {
   const choices = SPELLS.filter(s => settings.spells.includes(s.id))
   if (!choices.length) return
   const spell = choices[Math.floor(Math.random() * choices.length)]
   const p = arena.player, cam = camera(arena, settings.centered)
   const angle = Math.random() * Math.PI * 2
-  const dx = Math.cos(angle), dy = Math.sin(angle)
+  let dx = Math.cos(angle), dy = Math.sin(angle)
   const reach = Math.hypot(W, H) + 120
-  const edgeX = dx > 0 ? (cam.x + W - p.x) / dx : dx < 0 ? (cam.x - p.x) / dx : Infinity
-  const edgeY = dy > 0 ? (cam.y + H - p.y) / dy : dy < 0 ? (cam.y - p.y) / dy : Infinity
-  const edge = Math.min(edgeX, edgeY) + 35
-  const origin = { x: p.x + dx * edge, y: p.y + dy * edge }
-  const farX = dx > 0 ? (p.x - cam.x) / dx : dx < 0 ? (p.x - cam.x - W) / dx : Infinity
-  const farY = dy > 0 ? (p.y - cam.y) / dy : dy < 0 ? (p.y - cam.y - H) / dy : Infinity
-  const far = Math.min(farX, farY) + 35
   const moving = spell.kind === 'line' || spell.kind === 'return'
-  const start = moving ? origin : { x: p.x + dx * reach, y: p.y + dy * reach }
-  const end = moving ? { x: p.x - dx * far, y: p.y - dy * far } : { x: p.x - dx * reach, y: p.y - dy * reach }
   const [speed, , warning] = pacing[arena.level] || pacing[0]
-  const travel = distance(origin, p) / (200 + arena.level * 22)
+  const leadTime = moving ? clamp(edgeDistance(p, dx, dy, cam) / speed, 0.35, 1.6) : warning + (spell.kind === 'orb' ? 0.8 : 0)
+  const predicted = distance(p, arena.target) > 12 && Math.random() < predictionChance[arena.level]
+  const aim = predicted ? predictPosition(arena, leadTime, settings.speed, cam) : { ...p }
+  const edge = edgeDistance(p, dx, dy, cam)
+  const launch = { x: p.x + dx * edge, y: p.y + dy * edge }
+  if (moving) {
+    const length = distance(launch, aim) || 1
+    dx = (launch.x - aim.x) / length
+    dy = (launch.y - aim.y) / length
+  }
+  const origin = moving ? launch : {
+    x: aim.x + dx * edgeDistance(aim, dx, dy, cam),
+    y: aim.y + dy * edgeDistance(aim, dx, dy, cam),
+  }
+  const far = edgeDistance(aim, -dx, -dy, cam)
+  const start = moving ? origin : { x: aim.x + dx * reach, y: aim.y + dy * reach }
+  const end = moving ? { x: aim.x - dx * far, y: aim.y - dy * far } : { x: aim.x - dx * reach, y: aim.y - dy * reach }
+  const travel = distance(origin, aim) / (200 + arena.level * 22)
   const radius = spell.kind === 'fire' ? 82 : 68
-  const threat = { ...spell, age: 0, start, end, origin, center: { ...p }, angle, speed, radius, hit: false }
+  const threat = { ...spell, age: 0, start, end, origin, center: aim, angle, speed, radius, hit: false, predicted }
   if (spell.kind === 'orb') {
     threat.travel = travel
     threat.duration = travel + warning + 0.24
