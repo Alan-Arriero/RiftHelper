@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ARENA_SIZE, SPELLS, drawArena, newArena, pointerTarget, resizeArenaViewport, stepArena } from './practiceEngine.js'
 import './practice.css'
+import PracticeLeaderboard from './PracticeLeaderboard.jsx'
+import { newId, queueScore, scoreFor } from './practiceLeaderboard.js'
 
 const ranks = [
   ['iron', 'Iron', 'Hierro'], ['bronze', 'Bronze', 'Bronce'], ['silver', 'Silver', 'Plata'],
@@ -96,6 +98,15 @@ export default function Practice({ lang }) {
     sound.current = makeAudio()
     return () => sound.current?.close()
   }, [])
+  const finishRun = () => {
+    const a = arena.current
+    if (modeRef.current !== 'challenge' || !a.runId || a.submitted) return
+    a.submitted = true
+    queueScore(a.runId, a.dodgesByRank)
+  }
+  useEffect(() => () => {
+    if (phaseRef.current === 'running' || phaseRef.current === 'paused') finishRun()
+  }, [])
   const play = kind => {
     if (config.current.sound) sound.current?.play(kind, config.current.volume)
   }
@@ -131,6 +142,7 @@ export default function Practice({ lang }) {
             save('rh-practice-rank-resume', next)
           }
           if (a.lives <= 0) {
+            finishRun()
             save(config.current.autoScale ? 'rh-practice-rank-resume' : 'rh-practice-fixed-rank', a.level)
             setLevel(a.level)
             phaseRef.current = 'over'
@@ -143,7 +155,7 @@ export default function Practice({ lang }) {
         lastPaint = time
       }
       if (time - lastUi > 100) {
-        setStats({ lives: a.lives, elapsed: a.elapsed, dodged: a.dodged, level: a.level })
+        setStats({ lives: a.lives, elapsed: a.elapsed, dodged: a.dodged, level: a.level, score: scoreFor(a.dodgesByRank) })
         lastUi = time
       }
       frame = requestAnimationFrame(tick)
@@ -178,12 +190,14 @@ export default function Practice({ lang }) {
     if (phase !== 'paused') {
       const a = newArena(level)
       a.startLevel = level
+      a.runId = newId()
       arena.current = a
     }
     play('click')
     phaseRef.current = 'running'; setPhase('running')
   }
   const reset = () => {
+    if (phaseRef.current === 'running' || phaseRef.current === 'paused') finishRun()
     arena.current = newArena(level)
     phaseRef.current = 'ready'; setPhase('ready')
   }
@@ -223,6 +237,7 @@ export default function Practice({ lang }) {
           <div><small>{w.lives}</small><strong className="practice-hearts">{mode === 'free' ? '∞' : '♥'.repeat(stats.lives) + '♡'.repeat(Math.max(0, 3 - stats.lives))}</strong></div>
           <div><small>{w.time}</small><strong>{Math.floor(stats.elapsed / 60)}:{String(Math.floor(stats.elapsed % 60)).padStart(2, '0')}</strong></div>
           <div><small>{w.dodged}</small><strong>{stats.dodged}</strong></div>
+          {mode === 'challenge' && <div><small>{lang === 'es' ? 'Puntos' : 'Points'}</small><strong>{(stats.score || 0).toLocaleString(lang)}</strong></div>}
           <div><small>{w.level}</small><strong className="practice-current-rank"><img src={'/ranks/' + ranks[stats.level][0] + '.png'} alt="" />{rankName(stats.level, lang)}</strong></div>
         </div>
         <div className="practice-arena">
@@ -275,5 +290,6 @@ export default function Practice({ lang }) {
         </section>
       </aside>
     </div>
+    <PracticeLeaderboard lang={lang} />
   </section>
 }

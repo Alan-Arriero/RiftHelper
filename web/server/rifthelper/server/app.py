@@ -32,6 +32,7 @@ from rifthelper.services.riot import RiotAPIError
 from rifthelper.server import api as api_service
 from rifthelper.services import champions as champions_service
 from rifthelper.services import ddragon as ddragon_service
+from rifthelper.services.practice_leaderboard import router as practice_leaderboard_router
 
 WEB_DIST = config.WEB_DIST
 ASSETS_DIR = config.ASSETS_DIR
@@ -44,6 +45,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="RiftHelper API", version="1.0.0", lifespan=lifespan)
+app.include_router(practice_leaderboard_router)
 
 _LFG_ROLES = {"Top", "Jungla", "Mid", "ADC", "Support"}
 _LFG_MODES = {"DuoQ", "Draft", "Flex", "Clash"}

@@ -27,7 +27,7 @@ const segmentDistance = (p, a, b) => {
 
 export function newArena(level = 0) {
   const player = { x: WORLD_W / 2, y: WORLD_H / 2 }
-  return { player, target: { ...player }, level, lives: 3, elapsed: 0, spawn: 1.5, threats: [], pending: [], dodged: 0, invulnerable: 0, click: null }
+  return { player, target: { ...player }, level, lives: 3, elapsed: 0, spawn: 1.5, threats: [], pending: [], dodgesByRank: Array(10).fill(0), dodged: 0, invulnerable: 0, click: null }
 }
 
 export function camera(arena, fixedPlayer) {
@@ -90,7 +90,7 @@ function spawnThreat(arena, settings) {
   const end = moving ? { x: aim.x - dx * far, y: aim.y - dy * far } : { x: aim.x - dx * reach, y: aim.y - dy * reach }
   const travel = distance(origin, aim) / (200 + arena.level * 22)
   const radius = spell.kind === 'ring' ? 105 : spell.kind === 'fire' ? 82 : 68
-  const threat = { ...spell, age: 0, start, end, origin, center: aim, angle, speed, radius, hit: false, predicted }
+  const threat = { ...spell, age: 0, start, end, origin, center: aim, angle, speed, radius, rank: arena.level, hit: false, predicted }
   if (spell.kind === 'orb') {
     threat.travel = travel
     threat.duration = travel + warning + 0.24
@@ -161,7 +161,7 @@ export function stepArena(arena, dt, settings, onSound) {
   }
   arena.threats = arena.threats.filter(t => {
     if (t.age < t.duration) return true
-    if (!t.hit) { arena.dodged++; onSound('dodge') }
+    if (!t.hit) { arena.dodged++; arena.dodgesByRank[t.rank]++; onSound('dodge') }
     return false
   })
 }

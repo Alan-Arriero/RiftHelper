@@ -44,3 +44,5 @@ desktop/src-tauri/target/
 desktop/src-tauri/.updater/
 !desktop/dist/
 !desktop/dist/index.html
+
+web/server/practice_leaderboard.sqlite3*

@@ -57,3 +57,12 @@ assets/   iconos servidos por la web (campeones, runas, ítems, rangos)
 ## Aviso
 
 RiftHelper no está afiliado a Riot Games. Los datos provienen de la API oficial de Riot y de DataDragon.
+
+
+## Practice leaderboard
+
+Challenge awards cumulative points per dodge according to its spawn rank. Iron through Challenger award 10, 14, 19, 25, 32, 40, 49, 59, 70 and 82 points respectively. Free practice does not submit scores. Runs are submitted on loss, restart or leaving practice. Pending runs retry when practice is reopened.
+
+The desktop app detects the signed-in League client Riot ID (name and tag). On the web, or when the client is unavailable, enter the Riot ID manually. Scores are grouped by the case-insensitive Riot ID. Scores are reported by the client and are intended for a casual leaderboard.
+
+The server stores scores in SQLite. Set `PRACTICE_LEADERBOARD_DB` to a file on a persistent disk in production, for example `/var/data/practice_leaderboard.sqlite3` on Render with a mounted persistent disk. Without persistent storage, scores can be lost when the service is replaced.
